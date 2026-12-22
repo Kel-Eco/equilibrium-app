@@ -1,0 +1,1593 @@
+{
+  "compounds": {
+    "L-ascorbic acid": {
+      "acid_eq": 1,
+      "acids": {
+        "ascorbic acid": 1
+      },
+      "aliases": [
+        "vitamin C"
+      ],
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "C6H8O6",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "acetic acid (glacial)": {
+      "acid_eq": 1,
+      "acids": {
+        "acetic acid": 1
+      },
+      "aliases": [
+        "vinegar acid",
+        "ethanoic acid",
+        "HAc"
+      ],
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": -1.5,
+      "density": 1.049,
+      "formula": "CH3COOH",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "ammonia solution (28 wt% as NH3)": {
+      "acid_eq": 0,
+      "acids": {
+        "ammonium": 1
+      },
+      "aliases": [
+        "ammonium hydroxide",
+        "NH4OH",
+        "aqueous ammonia",
+        "ammonia water",
+        "ammonia",
+        "NH3"
+      ],
+      "assay": 0.28,
+      "base_eq": 1,
+      "dH_soln_kJ": -4,
+      "density": 0.9,
+      "formula": "NH3",
+      "ions": {},
+      "kind": "base",
+      "note": "volatile; loss to the air is not modelled",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "ammonium acetate": {
+      "acid_eq": 1,
+      "acids": {
+        "acetic acid": 1,
+        "ammonium": 1
+      },
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "CH3COONH4",
+      "ions": {},
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "ammonium bicarbonate": {
+      "acid_eq": 1,
+      "acids": {
+        "ammonium": 1,
+        "carbonic acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "NH4HCO3",
+      "ions": {},
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "ammonium carbonate": {
+      "acid_eq": 2,
+      "acids": {
+        "ammonium": 2,
+        "carbonic acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 2,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "(NH4)2CO3",
+      "ions": {},
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "ammonium chloride": {
+      "acid_eq": 1,
+      "acids": {
+        "ammonium": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": 14.8,
+      "density": null,
+      "formula": "NH4Cl",
+      "ions": {
+        "Cl-": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "ammonium fluoride": {
+      "acid_eq": 1,
+      "acids": {
+        "ammonium": 1,
+        "hydrofluoric acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "NH4F",
+      "ions": {},
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "ammonium heptamolybdate tetrahydrate": {
+      "acid_eq": 6,
+      "acids": {
+        "ammonium": 6,
+        "molybdate": 7
+      },
+      "aliases": [
+        "ammonium molybdate",
+        "ammonium paramolybdate",
+        "AHM",
+        "(NH4)6Mo7O24"
+      ],
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "(NH4)6Mo7O24·4H2O",
+      "ions": {},
+      "kind": "salt",
+      "note": "supplies 7 Mo and 6 NH4+ per formula unit",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "ammonium nitrate": {
+      "acid_eq": 1,
+      "acids": {
+        "ammonium": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": 25.7,
+      "density": null,
+      "formula": "NH4NO3",
+      "ions": {
+        "NO3-": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "ammonium sulfate": {
+      "acid_eq": 2,
+      "acids": {
+        "ammonium": 2,
+        "sulfuric acid (2nd step)": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": 6.6,
+      "density": null,
+      "formula": "(NH4)2SO4",
+      "ions": {},
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "boric acid": {
+      "acid_eq": 1,
+      "acids": {
+        "boric acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": 22.3,
+      "density": null,
+      "formula": "H3BO3",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "calcium chloride dihydrate": {
+      "acid_eq": 0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": -45,
+      "density": null,
+      "formula": "CaCl2·2H2O",
+      "ions": {
+        "Ca+2": 1,
+        "Cl-": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "calcium nitrate tetrahydrate": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "Ca(NO3)2·4H2O",
+      "ions": {
+        "Ca+2": 1,
+        "NO3-": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "citric acid (anhydrous)": {
+      "acid_eq": 3,
+      "acids": {
+        "citric acid": 1
+      },
+      "aliases": [
+        "citric acid"
+      ],
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": 16,
+      "density": null,
+      "formula": "C6H8O7",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "citric acid monohydrate": {
+      "acid_eq": 3,
+      "acids": {
+        "citric acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "C6H8O7·H2O",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "diammonium phosphate": {
+      "acid_eq": 1,
+      "acids": {
+        "ammonium": 2,
+        "phosphoric acid": 1
+      },
+      "aliases": [
+        "ammonium hydrogen phosphate"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "(NH4)2HPO4",
+      "ions": {},
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "dipotassium phosphate": {
+      "acid_eq": 1,
+      "acids": {
+        "phosphoric acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "K2HPO4",
+      "ions": {
+        "K+": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "disodium phosphate (anhydrous)": {
+      "acid_eq": 1,
+      "acids": {
+        "phosphoric acid": 1
+      },
+      "aliases": [
+        "sodium hydrogen phosphate",
+        "dibasic sodium phosphate"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "Na2HPO4",
+      "ions": {
+        "Na+": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "formic acid": {
+      "acid_eq": 1,
+      "acids": {
+        "formic acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": -0.9,
+      "density": 1.22,
+      "formula": "HCOOH",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "hydrobromic acid (48 wt%)": {
+      "acid_eq": 1,
+      "acids": {},
+      "aliases": [
+        "HBr"
+      ],
+      "assay": 0.48,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": 1.49,
+      "formula": "HBr",
+      "ions": {
+        "Br-": 1
+      },
+      "kind": "acid",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "hydrochloric acid (37 wt%)": {
+      "acid_eq": 1,
+      "acids": {},
+      "aliases": [
+        "HCl",
+        "muriatic acid"
+      ],
+      "assay": 0.37,
+      "base_eq": 0,
+      "dH_soln_kJ": -15,
+      "density": 1.19,
+      "formula": "HCl",
+      "ions": {
+        "Cl-": 1
+      },
+      "kind": "acid",
+      "note": "concentrated reagent grade",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "hydrofluoric acid (48 wt%)": {
+      "acid_eq": 1,
+      "acids": {
+        "hydrofluoric acid": 1
+      },
+      "aliases": [
+        "HF"
+      ],
+      "assay": 0.48,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": 1.15,
+      "formula": "HF",
+      "ions": {},
+      "kind": "acid",
+      "note": "very toxic; etches glass",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "lithium chloride": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": -37.0,
+      "density": null,
+      "formula": "LiCl",
+      "ions": {
+        "Cl-": 1,
+        "Li+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "lithium hydroxide": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": -23.6,
+      "density": null,
+      "formula": "LiOH",
+      "ions": {
+        "Li+": 1
+      },
+      "kind": "base",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "magnesium chloride hexahydrate": {
+      "acid_eq": 0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": -12.4,
+      "density": null,
+      "formula": "MgCl2·6H2O",
+      "ions": {
+        "Cl-": 2,
+        "Mg+2": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "magnesium sulfate (anhydrous)": {
+      "acid_eq": 0,
+      "acids": {
+        "sulfuric acid (2nd step)": 1
+      },
+      "aliases": [
+        "epsom salt"
+      ],
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": -91,
+      "density": null,
+      "formula": "MgSO4",
+      "ions": {
+        "Mg+2": 1
+      },
+      "kind": "salt",
+      "note": "MgSO4 ion pairing is not modelled",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "monoammonium phosphate": {
+      "acid_eq": 1,
+      "acids": {
+        "ammonium": 1,
+        "phosphoric acid": 1
+      },
+      "aliases": [
+        "ammonium dihydrogen phosphate"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "NH4H2PO4",
+      "ions": {},
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "monopotassium phosphate": {
+      "acid_eq": 1,
+      "acids": {
+        "phosphoric acid": 1
+      },
+      "aliases": [
+        "potassium dihydrogen phosphate",
+        "KH2PO4"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": 19.9,
+      "density": null,
+      "formula": "KH2PO4",
+      "ions": {
+        "K+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "monosodium phosphate (anhydrous)": {
+      "acid_eq": 1,
+      "acids": {
+        "phosphoric acid": 1
+      },
+      "aliases": [
+        "sodium dihydrogen phosphate",
+        "monobasic sodium phosphate"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "NaH2PO4",
+      "ions": {
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "nitric acid (69 wt%)": {
+      "acid_eq": 1,
+      "acids": {},
+      "aliases": [
+        "HNO3"
+      ],
+      "assay": 0.69,
+      "base_eq": 0,
+      "dH_soln_kJ": -12,
+      "density": 1.41,
+      "formula": "HNO3",
+      "ions": {
+        "NO3-": 1
+      },
+      "kind": "acid",
+      "note": "concentrated reagent grade",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "oxalic acid dihydrate": {
+      "acid_eq": 2,
+      "acids": {
+        "oxalic acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "H2C2O4·2H2O",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "perchloric acid (70 wt%)": {
+      "acid_eq": 1,
+      "acids": {},
+      "aliases": [
+        "HClO4"
+      ],
+      "assay": 0.7,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": 1.67,
+      "formula": "HClO4",
+      "ions": {
+        "ClO4-": 1
+      },
+      "kind": "acid",
+      "note": "strong oxidiser; handle with care",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "phosphoric acid (85 wt%)": {
+      "acid_eq": 2,
+      "acids": {
+        "phosphoric acid": 1
+      },
+      "aliases": [
+        "H3PO4"
+      ],
+      "assay": 0.85,
+      "base_eq": 0,
+      "dH_soln_kJ": -9,
+      "density": 1.685,
+      "formula": "H3PO4",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "potassium acetate": {
+      "acid_eq": 0.0,
+      "acids": {
+        "acetic acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "CH3COOK",
+      "ions": {
+        "K+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "potassium antimonyl tartrate hemihydrate": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "aliases": [
+        "potassium antimony tartrate",
+        "antimony potassium tartrate",
+        "tartar emetic"
+      ],
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "K(SbO)C4H4O6·0.5H2O",
+      "ions": {
+        "K+": 1,
+        "SbOTart-": 1
+      },
+      "kind": "salt",
+      "note": "Sb(III)-tartrate complex treated as a single inert anion; no hydrolysis or dissociation modelled; toxic",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "potassium bicarbonate": {
+      "acid_eq": 1,
+      "acids": {
+        "carbonic acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "KHCO3",
+      "ions": {
+        "K+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "potassium bromide": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": 19.9,
+      "density": null,
+      "formula": "KBr",
+      "ions": {
+        "Br-": 1,
+        "K+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "potassium carbonate": {
+      "acid_eq": 0.0,
+      "acids": {
+        "carbonic acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 2,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "K2CO3",
+      "ions": {
+        "K+": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "potassium chloride": {
+      "acid_eq": 0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": 17.2,
+      "density": null,
+      "formula": "KCl",
+      "ions": {
+        "Cl-": 1,
+        "K+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "potassium hydrogen phthalate": {
+      "acid_eq": 1,
+      "acids": {
+        "phthalic acid": 1
+      },
+      "aliases": [
+        "KHP",
+        "potassium biphthalate"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "C8H5KO4",
+      "ions": {
+        "K+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "potassium hydroxide": {
+      "acid_eq": 0,
+      "acids": {},
+      "aliases": [
+        "caustic potash"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": -57.6,
+      "density": null,
+      "formula": "KOH",
+      "ions": {
+        "K+": 1
+      },
+      "kind": "base",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "potassium iodide": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": 20.3,
+      "density": null,
+      "formula": "KI",
+      "ions": {
+        "I-": 1,
+        "K+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "potassium nitrate": {
+      "acid_eq": 0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": 34.9,
+      "density": null,
+      "formula": "KNO3",
+      "ions": {
+        "K+": 1,
+        "NO3-": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "potassium sulfate": {
+      "acid_eq": 0.0,
+      "acids": {
+        "sulfuric acid (2nd step)": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": 23.8,
+      "density": null,
+      "formula": "K2SO4",
+      "ions": {
+        "K+": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "sodium acetate (anhydrous)": {
+      "acid_eq": 0,
+      "acids": {
+        "acetic acid": 1
+      },
+      "aliases": [
+        "NaAc"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": -17.3,
+      "density": null,
+      "formula": "CH3COONa",
+      "ions": {
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "sodium bicarbonate": {
+      "acid_eq": 1,
+      "acids": {
+        "carbonic acid": 1
+      },
+      "aliases": [
+        "baking soda",
+        "sodium hydrogen carbonate"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": 19.1,
+      "density": null,
+      "formula": "NaHCO3",
+      "ions": {
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "sodium bromide": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": -0.6,
+      "density": null,
+      "formula": "NaBr",
+      "ions": {
+        "Br-": 1,
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "sodium carbonate": {
+      "acid_eq": 0,
+      "acids": {
+        "carbonic acid": 1
+      },
+      "aliases": [
+        "soda ash"
+      ],
+      "assay": 1.0,
+      "base_eq": 2,
+      "dH_soln_kJ": -26.7,
+      "density": null,
+      "formula": "Na2CO3",
+      "ions": {
+        "Na+": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "sodium chloride": {
+      "acid_eq": 0,
+      "acids": {},
+      "aliases": [
+        "table salt",
+        "salt"
+      ],
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": 3.9,
+      "density": null,
+      "formula": "NaCl",
+      "ions": {
+        "Cl-": 1,
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "sodium fluoride": {
+      "acid_eq": 0.0,
+      "acids": {
+        "hydrofluoric acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "NaF",
+      "ions": {
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "sodium formate": {
+      "acid_eq": 0.0,
+      "acids": {
+        "formic acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "HCOONa",
+      "ions": {
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "sodium hydroxide": {
+      "acid_eq": 0,
+      "acids": {},
+      "aliases": [
+        "caustic soda",
+        "lye"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": -44.5,
+      "density": null,
+      "formula": "NaOH",
+      "ions": {
+        "Na+": 1
+      },
+      "kind": "base",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "sodium iodide": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": -7.5,
+      "density": null,
+      "formula": "NaI",
+      "ions": {
+        "I-": 1,
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "sodium molybdate dihydrate": {
+      "acid_eq": 0.0,
+      "acids": {
+        "molybdate": 1
+      },
+      "aliases": [
+        "sodium molybdate",
+        "Na2MoO4"
+      ],
+      "assay": 1.0,
+      "base_eq": 2,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "Na2MoO4·2H2O",
+      "ions": {
+        "Na+": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "sodium nitrate": {
+      "acid_eq": 0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": 20.5,
+      "density": null,
+      "formula": "NaNO3",
+      "ions": {
+        "NO3-": 1,
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "sodium perchlorate": {
+      "acid_eq": 0.0,
+      "acids": {},
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": 13.9,
+      "density": null,
+      "formula": "NaClO4",
+      "ions": {
+        "ClO4-": 1,
+        "Na+": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "sodium sulfate": {
+      "acid_eq": 0,
+      "acids": {
+        "sulfuric acid (2nd step)": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0,
+      "dH_soln_kJ": -2.3,
+      "density": null,
+      "formula": "Na2SO4",
+      "ions": {
+        "Na+": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "sodium sulfate decahydrate": {
+      "acid_eq": 0.0,
+      "acids": {
+        "sulfuric acid (2nd step)": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "Na2SO4·10H2O",
+      "ions": {
+        "Na+": 2
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "sulfuric acid (98 wt%)": {
+      "acid_eq": 2,
+      "acids": {
+        "sulfuric acid (2nd step)": 1
+      },
+      "aliases": [
+        "H2SO4",
+        "oil of vitriol"
+      ],
+      "assay": 0.98,
+      "base_eq": 0,
+      "dH_soln_kJ": -85,
+      "density": 1.84,
+      "formula": "H2SO4",
+      "ions": {},
+      "kind": "acid",
+      "note": "concentrated; first proton fully dissociated",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    },
+    "tartaric acid": {
+      "acid_eq": 2,
+      "acids": {
+        "tartaric acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "C4H6O6",
+      "ions": {},
+      "kind": "acid",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "tripotassium phosphate": {
+      "acid_eq": 0.0,
+      "acids": {
+        "phosphoric acid": 1
+      },
+      "assay": 1.0,
+      "base_eq": 2,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "K3PO4",
+      "ions": {
+        "K+": 3
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "tris base": {
+      "acid_eq": 0.0,
+      "acids": {
+        "tris": 1
+      },
+      "aliases": [
+        "trizma",
+        "tris(hydroxymethyl)aminomethane"
+      ],
+      "assay": 1.0,
+      "base_eq": 1,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "C4H11NO3",
+      "ions": {},
+      "kind": "base",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "tris hydrochloride": {
+      "acid_eq": 1,
+      "acids": {
+        "tris": 1
+      },
+      "aliases": [
+        "tris-HCl",
+        "trizma HCl"
+      ],
+      "assay": 1.0,
+      "base_eq": 0.0,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "C4H11NO3·HCl",
+      "ions": {
+        "Cl-": 1
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "trisodium citrate dihydrate": {
+      "acid_eq": 0.0,
+      "acids": {
+        "citric acid": 1
+      },
+      "aliases": [
+        "sodium citrate"
+      ],
+      "assay": 1.0,
+      "base_eq": 3,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "Na3C6H5O7·2H2O",
+      "ions": {
+        "Na+": 3
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "trisodium phosphate (anhydrous)": {
+      "acid_eq": 0,
+      "acids": {
+        "phosphoric acid": 1
+      },
+      "aliases": [
+        "TSP",
+        "tribasic sodium phosphate"
+      ],
+      "assay": 1.0,
+      "base_eq": 2,
+      "dH_soln_kJ": null,
+      "density": null,
+      "formula": "Na3PO4",
+      "ions": {
+        "Na+": 3
+      },
+      "kind": "salt",
+      "note": "",
+      "source": "textbook composition; molar mass computed from standard atomic weights",
+      "verified": false
+    }
+  },
+  "ions": {
+    "Asc-2": {
+      "charge": -2,
+      "lambda0": 100.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "Br-": {
+      "charge": -1,
+      "lambda0": 78.1,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "CH3COO-": {
+      "charge": -1,
+      "lambda0": 40.9,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "CH3COOH": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "CO3-2": {
+      "charge": -2,
+      "lambda0": 138.6,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "Ca+2": {
+      "charge": 2,
+      "lambda0": 119.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "Cit-3": {
+      "charge": -3,
+      "lambda0": 210.0,
+      "source": "rough estimate",
+      "verified": false
+    },
+    "Cl-": {
+      "charge": -1,
+      "lambda0": 76.3,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "ClO4-": {
+      "charge": -1,
+      "lambda0": 67.3,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "F-": {
+      "charge": -1,
+      "lambda0": 54.4,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H+": {
+      "charge": 1,
+      "lambda0": 349.8,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "H2Asc": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2BO3-": {
+      "charge": -1,
+      "lambda0": 40.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "H2CO3": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "H2Cit-": {
+      "charge": -1,
+      "lambda0": 30.0,
+      "source": "rough estimate",
+      "verified": false
+    },
+    "H2Mo7O24-4": {
+      "charge": -4,
+      "lambda0": 160.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "H2MoO4": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2Ox": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2PO4-": {
+      "charge": -1,
+      "lambda0": 36.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "H2Phth": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2Tart": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H3BO3": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H3Cit": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "H3Mo7O24-3": {
+      "charge": -3,
+      "lambda0": 120.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "H3PO4": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "HAsc-": {
+      "charge": -1,
+      "lambda0": 30.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "HCO3-": {
+      "charge": -1,
+      "lambda0": 44.5,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "HCOO-": {
+      "charge": -1,
+      "lambda0": 54.6,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "HCOOH": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "HCit-2": {
+      "charge": -2,
+      "lambda0": 80.0,
+      "source": "rough estimate",
+      "verified": false
+    },
+    "HF": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "HMo7O24-5": {
+      "charge": -5,
+      "lambda0": 200.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "HMoO4-": {
+      "charge": -1,
+      "lambda0": 50.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "HOx-": {
+      "charge": -1,
+      "lambda0": 40.2,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "HPO4-2": {
+      "charge": -2,
+      "lambda0": 114.0,
+      "source": "approximate literature value, entered from memory",
+      "verified": false
+    },
+    "HPhth-": {
+      "charge": -1,
+      "lambda0": 33.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "HSO4-": {
+      "charge": -1,
+      "lambda0": 52.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "HTart-": {
+      "charge": -1,
+      "lambda0": 33.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "I-": {
+      "charge": -1,
+      "lambda0": 76.8,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "K+": {
+      "charge": 1,
+      "lambda0": 73.5,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "Li+": {
+      "charge": 1,
+      "lambda0": 38.7,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "Mg+2": {
+      "charge": 2,
+      "lambda0": 106.1,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "Mo7O24-6": {
+      "charge": -6,
+      "lambda0": 240.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "MoO4-2": {
+      "charge": -2,
+      "lambda0": 149.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; from 1/2 MoO4 = 74.5 S cm2/eq; unverified",
+      "verified": false
+    },
+    "NH3": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "NH4+": {
+      "charge": 1,
+      "lambda0": 73.5,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "NO3-": {
+      "charge": -1,
+      "lambda0": 71.5,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "Na+": {
+      "charge": 1,
+      "lambda0": 50.1,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "OH-": {
+      "charge": -1,
+      "lambda0": 198.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "Ox-2": {
+      "charge": -2,
+      "lambda0": 148.6,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "PO4-3": {
+      "charge": -3,
+      "lambda0": 207.0,
+      "source": "approximate literature value, entered from memory",
+      "verified": false
+    },
+    "Phth-2": {
+      "charge": -2,
+      "lambda0": 100.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "SO4-2": {
+      "charge": -2,
+      "lambda0": 160.0,
+      "source": "CRC-type literature value, entered from memory",
+      "verified": false
+    },
+    "SbOTart-": {
+      "charge": -1,
+      "lambda0": 35.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate; antimonyl tartrate complex treated as one inert anion",
+      "verified": false
+    },
+    "Tart-2": {
+      "charge": -2,
+      "lambda0": 120.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    },
+    "Tris": {
+      "charge": 0,
+      "lambda0": 0.0,
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "TrisH+": {
+      "charge": 1,
+      "lambda0": 29.0,
+      "source": "textbook value entered from memory (CRC-type); unverified; rough estimate",
+      "verified": false
+    }
+  },
+  "version": 1
+}

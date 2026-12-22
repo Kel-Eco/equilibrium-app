@@ -1,0 +1,156 @@
+"""Bibliography for the equilibrium app. The GUI's References panel reads this file, and the locker
+records point to these keys through their 'source' field.
+
+status:
+  implemented  - equations or parameters from this work are in the code now
+  validated    - values from this work were compared against a calculation or data in this project
+  consulted    - read for method or context; nothing from it is coded yet
+  planned      - will be used by a feature that is not built yet
+Only DOIs that appeared in the sources read for this project are filled in; others are left blank
+rather than guessed.
+
+CHECK BEFORE PUBLISHING: the titles, journal volumes and page numbers for Pitzer1991, PitzerMayorga1973,
+Dickson1990, Archer1992, Plummer1988, PSS78 and CleggWhitfield1995 (title) were written from memory, not
+copied from the papers. Journal, year and authors of most of these were confirmed from the reference lists
+of Humphreys et al. 2022 and the SI; the page numbers and full titles were not.
+"""
+
+REFERENCES = {
+    "Pitzer1991": dict(
+        cite="Pitzer, K.S. (1991) Ion interaction approach: theory and data correlation. In: Activity "
+             "Coefficients in Electrolyte Solutions, 2nd ed., CRC Press.",
+        doi="", status="implemented",
+        used_for="General Pitzer equations: Debye-Hueckel term, B, C, theta, psi, osmotic and activity coefficients."),
+    "Pitzer1975": dict(
+        cite="Pitzer, K.S. (1975) Thermodynamics of electrolytes. V. Effects of higher-order electrostatic "
+             "terms. J. Solution Chem. 4, 249-265.",
+        doi="10.1007/BF00646562", status="implemented",
+        used_for="Unsymmetrical mixing terms (E-theta) for ions of the same sign and different charge."),
+    "PitzerMayorga1973": dict(
+        cite="Pitzer, K.S. and Mayorga, G. (1973) Thermodynamics of electrolytes. II. Activity and osmotic "
+             "coefficients for strong electrolytes with one or both ions univalent. J. Phys. Chem. 77, 2300-2308.",
+        doi="", status="implemented",
+        used_for="Binary parameters for simple 1:1, 2:1 and 1:2 electrolytes (starter set in locker.py, unverified)."),
+    "PitzerRoySilvester1977": dict(
+        cite="Pitzer, K.S., Roy, R.N. and Silvester, L.F. (1977) Thermodynamics of electrolytes. 7. Sulfuric "
+             "acid. J. Am. Chem. Soc. 99(15), 4930-4936.",
+        doi="", status="consulted",
+        used_for="Original Pitzer treatment of H2SO4 with K(HSO4-) = 0.0105; two equally good parameter sets exist."),
+    "WatersMillero2013": dict(
+        cite="Waters, J.F. and Millero, F.J. (2013) The free proton concentration scale for seawater pH. "
+             "Mar. Chem. 149, 8-22.",
+        doi="", status="implemented",
+        used_for="Artificial-seawater Pitzer model (25 C parameter set in pitzer_wm.py), as amended by Humphreys et al. 2022."),
+    "CleggWhitfield1995": dict(
+        cite="Clegg, S.L. and Whitfield, M. (1995) A chemical model of seawater including dissolved ammonia "
+             "and the stoichiometric dissociation constant of ammonia in estuarine water and seawater from "
+             "-2 to 40 C. Geochim. Cosmochim. Acta 59, 2403-2421.",
+        doi="", status="validated",
+        used_for="Second, independent artificial-seawater parameter set; its Table S26 is used as a check."),
+    "Humphreys2022": dict(
+        cite="Humphreys, M.P., Waters, J.F., Turner, D.R., Dickson, A.G. and Clegg, S.L. (2022) Chemical "
+             "speciation models based upon the Pitzer activity coefficient equations, including the "
+             "propagation of uncertainties: Artificial seawater from 0 to 45 C. Mar. Chem. 244, 104095.",
+        doi="10.1016/j.marchem.2022.104095", status="implemented",
+        used_for="Parameter tables S6-S20 (25 C), verification Table S21, K(HSO4-) discussion, pH-scale definitions, uncertainty approach."),
+    "Clegg2022": dict(
+        cite="Clegg, S.L., Waters, J.F., Turner, D.R. and Dickson, A.G. (2022) Chemical speciation models "
+             "based upon the Pitzer activity coefficient equations, including the propagation of "
+             "uncertainties. II. Tris buffers in artificial seawater at 25 C, and an assessment of the "
+             "seawater 'Total' pH scale. Mar. Chem. 244, 104096.",
+        doi="10.1016/j.marchem.2022.104096", status="consulted",
+        used_for="Tris buffer extension and the total pH scale (not yet used)."),
+    "Clegg2023": dict(
+        cite="Clegg, S.L., Waters, J.F., Turner, D.R. and Dickson, A.G. (2023) Chemical speciation models "
+             "based upon the Pitzer activity coefficient equations, including the propagation of "
+             "uncertainties. III. Seawater from the freezing point to 45 C, including acid-base equilibria. "
+             "Mar. Chem. 250, 104196.",
+        doi="10.1016/j.marchem.2022.104196", status="planned",
+        used_for="Full seawater model with borate, carbonate, fluoride and ion pairs; stated limitation: borate/carbonate "
+                 "constants are not yet reproduced to experimental accuracy."),
+    "Dickson1990": dict(
+        cite="Dickson, A.G., Wesolowski, D.J., Palmer, D.A. and Mesmer, R.E. (1990) Dissociation constant of "
+             "bisulfate ion in aqueous sodium chloride solutions to 250 C. J. Phys. Chem. 94, 7978-7985.",
+        doi="", status="consulted",
+        used_for="K(HSO4-) = 0.01086 at 25 C, recommended by Humphreys et al. 2022 (cited there; this paper itself not read)."),
+    "Archer1992": dict(
+        cite="Archer, D.G. (1992) Thermodynamic properties of the NaCl + H2O system II. Thermodynamic "
+             "properties of NaCl(aq), NaCl.2H2O(cr), and phase equilibria. J. Phys. Chem. Ref. Data 21, 793-829.",
+        doi="", status="consulted",
+        used_for="Reference NaCl evaluation; source of the C(1)/omega parameter form."),
+    "Plummer1988": dict(
+        cite="Plummer, L.N., Parkhurst, D.L., Fleming, G.W. and Dunkle, S.A. (1988) A computer program "
+             "incorporating Pitzer's equations for calculation of geochemical reactions in brines. "
+             "USGS Water-Resources Investigations Report 88-4153.",
+        doi="", status="consulted",
+        used_for="PHRQPITZ / PHREEQC pitzer.dat conventions; candidate cross-check for the engine."),
+    "PSS78": dict(
+        cite="UNESCO (1981) Background papers and supporting data on the Practical Salinity Scale 1978. "
+             "UNESCO Technical Papers in Marine Science 37.",
+        doi="", status="implemented",
+        used_for="Conductivity-salinity relation for the 0-40 salinity input bar (seawater-proportion mixtures)."),
+    "Hill1986": dict(
+        cite="Hill, K.D., Dauphinee, T.M. and Woods, D.J. (1986) The extension of the Practical Salinity Scale "
+             "1978 to low salinities. IEEE J. Oceanic Eng. 11(1), 109-112. (Citation written from memory; verify.)",
+        doi="", status="implemented",
+        used_for="Salinity-conductivity relation below S = 2 (pss78.py)."),
+    "MoSpeciation": dict(
+        cite="Mo(VI) formation constants (MoO4(2-) protonation, Mo7O24(6-) and its protonated forms) taken from the equilibrium-data "
+             "compilation at equilibriumdata.github.io/docs/COST/Mo.pdf, which cites Baes & Mesmer (1976), Jolivet (2000), NIST 46 and "
+             "Crea et al. (2017); see also Cruywagen & Heyns, J. Chem. Soc. Dalton Trans. 1987, 2149 (title from search results). "
+             "I could not match each number to its original source, so the set used is unverified.",
+        doi="", status="implemented",
+        used_for="Molybdate monomer protonation and heptamolybdate formation constants (log beta at 25 C, I = 0)."),
+    "Davies1962": dict(
+        cite="Davies, C.W. (1962) Ion Association. Butterworths, London. (Davies equation; citation from memory.)",
+        doi="", status="implemented",
+        used_for="Activity coefficients outside the Pitzer-covered systems: log g = -A z^2 [sqrt(I)/(1+sqrt(I)) - 0.3 I]."),
+    "CRCHandbook": dict(
+        cite="CRC Handbook of Chemistry and Physics (any recent edition). Dissociation constants, enthalpies and "
+             "limiting ionic conductivities. Starter values in this app were entered from memory and are unverified.",
+        doi="", status="implemented",
+        used_for="pKa, enthalpy and limiting molar ionic conductivity (lambda0) starter values."),
+    "UNESCO1983": dict(
+        cite="Fofonoff, N.P. and Millard, R.C. (1983) Algorithms for computation of fundamental properties of "
+             "seawater. UNESCO Technical Papers in Marine Science 44. (Pure-water density polynomial; citation from memory.)",
+        doi="", status="implemented",
+        used_for="Density of pure water as a function of temperature; seawater/solution density is only an approximation."),
+    "WaterKw": dict(
+        cite="Source of the pKw(T) fit used in pitzer.py (4470.99/T - 6.0875 + 0.01706 T) has NOT been confirmed.",
+        doi="", status="implemented",
+        used_for="Water autoionization constant versus temperature. Check before research use."),
+        "ThermalModel": dict(
+        cite="Temperature estimate: heats of solution (as supplied, into water), H+ + OH- neutralisation at -55.8 kJ/mol "
+             "and a linear solution heat-capacity fit are this app's own approximations. Values were entered from memory "
+             "(CRC-type tables) and are unverified.",
+        doi="", status="implemented",
+        used_for="Adiabatic temperature change after each addition; accurate only to a best guess."),
+    "ConductivityModel": dict(
+        cite="Conductivity here is kappa = sum(lambda0_i c_i) r(I) with an empirical r(I) fitted to NaCl. This is "
+             "this app's own approximation, not a published model.",
+        doi="", status="implemented",
+        used_for="Solution conductivity; typical error several percent at low I, larger at high I or for acids."),
+}
+
+
+def bibliography(statuses=("implemented", "validated", "consulted", "planned")):
+    """Plain-text bibliography, grouped by how each paper is used."""
+    out = []
+    for st in statuses:
+        items = [(k, v) for k, v in REFERENCES.items() if v["status"] == st]
+        if items:
+            out.append(f"== {st} ==")
+            for k, v in items:
+                doi = f" doi:{v['doi']}" if v["doi"] else ""
+                out.append(f"[{k}] {v['cite']}{doi}\n    Used for: {v['used_for']}")
+    return "\n".join(out)
+
+
+def cite_for(source_text):
+    """Return reference keys whose key or author-year appears in a locker record's 'source' string."""
+    s = source_text.lower().replace(" ", "")
+    return [k for k in REFERENCES if k.lower() in s]
+
+
+if __name__ == "__main__":
+    print(bibliography())

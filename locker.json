@@ -1,0 +1,1156 @@
+{
+  "acids": {
+    "acetic acid": {
+      "added": "seed",
+      "aliases": [],
+      "formula": "CH3COOH",
+      "members": [
+        {
+          "charge": 0,
+          "id": "CH3COOH"
+        },
+        {
+          "charge": -1,
+          "id": "CH3COO-"
+        }
+      ],
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "steps": [
+        {
+          "dH_kJ": -0.4,
+          "pKa25": 4.76
+        }
+      ],
+      "verified": false
+    },
+    "ammonium": {
+      "added": "seed",
+      "aliases": [],
+      "formula": "NH4+",
+      "members": [
+        {
+          "charge": 1,
+          "id": "NH4+"
+        },
+        {
+          "charge": 0,
+          "id": "NH3"
+        }
+      ],
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "steps": [
+        {
+          "dH_kJ": 52.2,
+          "pKa25": 9.25
+        }
+      ],
+      "verified": false
+    },
+    "ascorbic acid": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "formula": "H2C6H6O6",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H2Asc"
+        },
+        {
+          "charge": -1,
+          "id": "HAsc-"
+        },
+        {
+          "charge": -2,
+          "id": "Asc-2"
+        }
+      ],
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "steps": [
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 4.17
+        },
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 11.57
+        }
+      ],
+      "verified": false
+    },
+    "boric acid": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "formula": "H3BO3",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H3BO3"
+        },
+        {
+          "charge": -1,
+          "id": "H2BO3-"
+        }
+      ],
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "steps": [
+        {
+          "dH_kJ": 13.8,
+          "pKa25": 9.24
+        }
+      ],
+      "verified": false
+    },
+    "carbonic acid": {
+      "added": "seed",
+      "aliases": [],
+      "formula": "H2CO3",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H2CO3"
+        },
+        {
+          "charge": -1,
+          "id": "HCO3-"
+        },
+        {
+          "charge": -2,
+          "id": "CO3-2"
+        }
+      ],
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "steps": [
+        {
+          "dH_kJ": 9.1,
+          "pKa25": 6.35
+        },
+        {
+          "dH_kJ": 14.9,
+          "pKa25": 10.33
+        }
+      ],
+      "verified": false
+    },
+    "citric acid": {
+      "added": "seed",
+      "aliases": [],
+      "formula": "H3Cit",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H3Cit"
+        },
+        {
+          "charge": -1,
+          "id": "H2Cit-"
+        },
+        {
+          "charge": -2,
+          "id": "HCit-2"
+        },
+        {
+          "charge": -3,
+          "id": "Cit-3"
+        }
+      ],
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "steps": [
+        {
+          "dH_kJ": 4.1,
+          "pKa25": 3.13
+        },
+        {
+          "dH_kJ": 2.2,
+          "pKa25": 4.76
+        },
+        {
+          "dH_kJ": -3.0,
+          "pKa25": 6.4
+        }
+      ],
+      "verified": false
+    },
+    "formic acid": {
+      "added": "seed",
+      "aliases": [],
+      "formula": "HCOOH",
+      "members": [
+        {
+          "charge": 0,
+          "id": "HCOOH"
+        },
+        {
+          "charge": -1,
+          "id": "HCOO-"
+        }
+      ],
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "steps": [
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 3.75
+        }
+      ],
+      "verified": false
+    },
+    "hydrofluoric acid": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "formula": "HF",
+      "members": [
+        {
+          "charge": 0,
+          "id": "HF"
+        },
+        {
+          "charge": -1,
+          "id": "F-"
+        }
+      ],
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "steps": [
+        {
+          "dH_kJ": -13.0,
+          "pKa25": 3.17
+        }
+      ],
+      "verified": false
+    },
+    "molybdate": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "formula": "MoO4(2-)",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H2MoO4"
+        },
+        {
+          "charge": -1,
+          "id": "HMoO4-"
+        },
+        {
+          "charge": -2,
+          "id": "MoO4-2"
+        }
+      ],
+      "note": "",
+      "polymer_ref": "MoO4-2",
+      "polymer_source": "textbook value entered from memory (CRC-type); unverified; Mo(VI) constants: see reference MoSpeciation",
+      "polymers": [
+        {
+          "charge": -6,
+          "h": 8,
+          "id": "Mo7O24-6",
+          "logb": 51.93,
+          "n": 7
+        },
+        {
+          "charge": -5,
+          "h": 9,
+          "id": "HMo7O24-5",
+          "logb": 56.33,
+          "n": 7
+        },
+        {
+          "charge": -4,
+          "h": 10,
+          "id": "H2Mo7O24-4",
+          "logb": 59.83,
+          "n": 7
+        },
+        {
+          "charge": -3,
+          "h": 11,
+          "id": "H3Mo7O24-3",
+          "logb": 62.33,
+          "n": 7
+        }
+      ],
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "steps": [
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 3.65
+        },
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 4.47
+        }
+      ],
+      "verified": false
+    },
+    "oxalic acid": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "formula": "H2C2O4",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H2Ox"
+        },
+        {
+          "charge": -1,
+          "id": "HOx-"
+        },
+        {
+          "charge": -2,
+          "id": "Ox-2"
+        }
+      ],
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "steps": [
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 1.25
+        },
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 4.27
+        }
+      ],
+      "verified": false
+    },
+    "phosphoric acid": {
+      "added": "seed",
+      "aliases": [],
+      "formula": "H3PO4",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H3PO4"
+        },
+        {
+          "charge": -1,
+          "id": "H2PO4-"
+        },
+        {
+          "charge": -2,
+          "id": "HPO4-2"
+        },
+        {
+          "charge": -3,
+          "id": "PO4-3"
+        }
+      ],
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "steps": [
+        {
+          "dH_kJ": -8.0,
+          "pKa25": 2.15
+        },
+        {
+          "dH_kJ": 3.6,
+          "pKa25": 7.2
+        },
+        {
+          "dH_kJ": 16.0,
+          "pKa25": 12.35
+        }
+      ],
+      "verified": false
+    },
+    "phthalic acid": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "formula": "H2C8H4O4",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H2Phth"
+        },
+        {
+          "charge": -1,
+          "id": "HPhth-"
+        },
+        {
+          "charge": -2,
+          "id": "Phth-2"
+        }
+      ],
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "steps": [
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 2.95
+        },
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 5.41
+        }
+      ],
+      "verified": false
+    },
+    "sulfuric acid (2nd step)": {
+      "added": "seed",
+      "aliases": [],
+      "formula": "H2SO4",
+      "members": [
+        {
+          "charge": -1,
+          "id": "HSO4-"
+        },
+        {
+          "charge": -2,
+          "id": "SO4-2"
+        }
+      ],
+      "note": "starter value",
+      "source": "literature; 1st dissociation treated as complete",
+      "steps": [
+        {
+          "dH_kJ": -22.0,
+          "pKa25": 1.99
+        }
+      ],
+      "verified": false
+    },
+    "tartaric acid": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "formula": "H2C4H4O6",
+      "members": [
+        {
+          "charge": 0,
+          "id": "H2Tart"
+        },
+        {
+          "charge": -1,
+          "id": "HTart-"
+        },
+        {
+          "charge": -2,
+          "id": "Tart-2"
+        }
+      ],
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "steps": [
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 2.98
+        },
+        {
+          "dH_kJ": 0.0,
+          "pKa25": 4.34
+        }
+      ],
+      "verified": false
+    },
+    "tris": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "formula": "C4H11NO3",
+      "members": [
+        {
+          "charge": 1,
+          "id": "TrisH+"
+        },
+        {
+          "charge": 0,
+          "id": "Tris"
+        }
+      ],
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "steps": [
+        {
+          "dH_kJ": 47.5,
+          "pKa25": 8.07
+        }
+      ],
+      "verified": false
+    }
+  },
+  "binary": {
+    "H+|Cl-": {
+      "Cphi": 0.0008,
+      "I_max": 6.0,
+      "T_range": [
+        273.15,
+        373.15
+      ],
+      "T_ref": 298.15,
+      "added": "seed",
+      "beta0": 0.1775,
+      "beta1": 0.2945,
+      "beta2": 0.0,
+      "dT": {},
+      "note": "starter value",
+      "source": "Pitzer 1991",
+      "verified": false
+    },
+    "H+|HSO4-": {
+      "Cphi": 0.0,
+      "I_max": 6.0,
+      "T_range": [
+        288.15,
+        308.15
+      ],
+      "T_ref": 298.15,
+      "added": "seed",
+      "beta0": 0.2065,
+      "beta1": 0.5556,
+      "beta2": 0.0,
+      "dT": {},
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "verified": false
+    },
+    "H+|SO4-2": {
+      "Cphi": 0.0438,
+      "I_max": 6.0,
+      "T_range": [
+        288.15,
+        308.15
+      ],
+      "T_ref": 298.15,
+      "added": "seed",
+      "beta0": 0.0298,
+      "beta1": 0.0,
+      "beta2": 0.0,
+      "dT": {},
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "verified": false
+    },
+    "Na+|Cl-": {
+      "Cphi": 0.00127,
+      "I_max": 6.0,
+      "T_range": [
+        273.15,
+        373.15
+      ],
+      "T_ref": 298.15,
+      "added": "seed",
+      "beta0": 0.0765,
+      "beta1": 0.2664,
+      "beta2": 0.0,
+      "dT": {},
+      "note": "starter value",
+      "source": "Pitzer & Mayorga 1973",
+      "verified": false
+    },
+    "Na+|HSO4-": {
+      "Cphi": 0.0,
+      "I_max": 6.0,
+      "T_range": [
+        288.15,
+        308.15
+      ],
+      "T_ref": 298.15,
+      "added": "seed",
+      "beta0": 0.0454,
+      "beta1": 0.398,
+      "beta2": 0.0,
+      "dT": {},
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "verified": false
+    },
+    "Na+|OH-": {
+      "Cphi": 0.0044,
+      "I_max": 6.0,
+      "T_range": [
+        288.15,
+        308.15
+      ],
+      "T_ref": 298.15,
+      "added": "seed",
+      "beta0": 0.0864,
+      "beta1": 0.253,
+      "beta2": 0.0,
+      "dT": {},
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "verified": false
+    },
+    "Na+|SO4-2": {
+      "Cphi": 0.00569,
+      "I_max": 6.0,
+      "T_range": [
+        288.15,
+        308.15
+      ],
+      "T_ref": 298.15,
+      "added": "seed",
+      "beta0": 0.01869,
+      "beta1": 1.099,
+      "beta2": 0.0,
+      "dT": {},
+      "note": "starter value; confirm",
+      "source": "Pitzer & Mayorga 1973",
+      "verified": false
+    }
+  },
+  "psi": {
+    "Cl-|H+|Na+": {
+      "added": "seed",
+      "note": "starter value; confirm",
+      "psi": -0.004,
+      "source": "Pitzer 1991",
+      "verified": false
+    }
+  },
+  "species": {
+    "Asc-2": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -2,
+      "formula": "Asc-2",
+      "name": "Asc-2",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "CH3COO-": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -1,
+      "formula": "CH3COO-",
+      "name": "CH3COO-",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "CH3COOH": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 0,
+      "formula": "CH3COOH",
+      "name": "CH3COOH",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "CO3-2": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -2,
+      "formula": "CO3-2",
+      "name": "CO3-2",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "Ca+2": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 2,
+      "formula": "Ca+2",
+      "name": "calcium",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "Cit-3": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -3,
+      "formula": "Cit-3",
+      "name": "Cit-3",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "Cl-": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -1,
+      "formula": "Cl-",
+      "name": "chloride",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "F-": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -1,
+      "formula": "F-",
+      "name": "F-",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H+": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 1,
+      "formula": "H+",
+      "name": "hydrogen ion",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "H2Asc": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H2Asc",
+      "name": "H2Asc",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2BO3-": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -1,
+      "formula": "H2BO3-",
+      "name": "H2BO3-",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2CO3": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H2CO3",
+      "name": "H2CO3",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "H2Cit-": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -1,
+      "formula": "H2Cit-",
+      "name": "H2Cit-",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "H2Mo7O24-4": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -4,
+      "formula": "H2Mo7O24-4",
+      "name": "H2Mo7O24-4",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified; Mo(VI) constants: see reference MoSpeciation",
+      "verified": false
+    },
+    "H2MoO4": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H2MoO4",
+      "name": "H2MoO4",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2Ox": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H2Ox",
+      "name": "H2Ox",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2PO4-": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -1,
+      "formula": "H2PO4-",
+      "name": "H2PO4-",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "H2Phth": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H2Phth",
+      "name": "H2Phth",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H2Tart": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H2Tart",
+      "name": "H2Tart",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H3BO3": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H3BO3",
+      "name": "H3BO3",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "H3Cit": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H3Cit",
+      "name": "H3Cit",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "H3Mo7O24-3": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -3,
+      "formula": "H3Mo7O24-3",
+      "name": "H3Mo7O24-3",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified; Mo(VI) constants: see reference MoSpeciation",
+      "verified": false
+    },
+    "H3PO4": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 0,
+      "formula": "H3PO4",
+      "name": "H3PO4",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "HAsc-": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -1,
+      "formula": "HAsc-",
+      "name": "HAsc-",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "HCO3-": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -1,
+      "formula": "HCO3-",
+      "name": "HCO3-",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "HCOO-": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -1,
+      "formula": "HCOO-",
+      "name": "HCOO-",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "HCOOH": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 0,
+      "formula": "HCOOH",
+      "name": "HCOOH",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "HCit-2": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -2,
+      "formula": "HCit-2",
+      "name": "HCit-2",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "HF": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 0,
+      "formula": "HF",
+      "name": "HF",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "HMo7O24-5": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -5,
+      "formula": "HMo7O24-5",
+      "name": "HMo7O24-5",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified; Mo(VI) constants: see reference MoSpeciation",
+      "verified": false
+    },
+    "HMoO4-": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -1,
+      "formula": "HMoO4-",
+      "name": "HMoO4-",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "HOx-": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -1,
+      "formula": "HOx-",
+      "name": "HOx-",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "HPO4-2": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -2,
+      "formula": "HPO4-2",
+      "name": "HPO4-2",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "HPhth-": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -1,
+      "formula": "HPhth-",
+      "name": "HPhth-",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "HSO4-": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -1,
+      "formula": "HSO4-",
+      "name": "bisulfate",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "HTart-": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -1,
+      "formula": "HTart-",
+      "name": "HTart-",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "K+": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 1,
+      "formula": "K+",
+      "name": "potassium",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "Mg+2": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 2,
+      "formula": "Mg+2",
+      "name": "magnesium",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "Mo7O24-6": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -6,
+      "formula": "Mo7O24-6",
+      "name": "Mo7O24-6",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified; Mo(VI) constants: see reference MoSpeciation",
+      "verified": false
+    },
+    "MoO4-2": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -2,
+      "formula": "MoO4-2",
+      "name": "MoO4-2",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "NH3": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 0,
+      "formula": "NH3",
+      "name": "NH3",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "NH4+": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 1,
+      "formula": "NH4+",
+      "name": "NH4+",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "Na+": {
+      "added": "seed",
+      "aliases": [],
+      "charge": 1,
+      "formula": "Na+",
+      "name": "sodium",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "OH-": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -1,
+      "formula": "OH-",
+      "name": "hydroxide",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "Ox-2": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -2,
+      "formula": "Ox-2",
+      "name": "Ox-2",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "PO4-3": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -3,
+      "formula": "PO4-3",
+      "name": "PO4-3",
+      "note": "starter value",
+      "source": "CRC Handbook",
+      "verified": false
+    },
+    "Phth-2": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -2,
+      "formula": "Phth-2",
+      "name": "Phth-2",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "SO4-2": {
+      "added": "seed",
+      "aliases": [],
+      "charge": -2,
+      "formula": "SO4-2",
+      "name": "sulfate",
+      "note": "starter value",
+      "source": "seed",
+      "verified": false
+    },
+    "Tart-2": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": -2,
+      "formula": "Tart-2",
+      "name": "Tart-2",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "Tris": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 0,
+      "formula": "Tris",
+      "name": "Tris",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    },
+    "TrisH+": {
+      "added": "2026-12-12",
+      "aliases": [],
+      "charge": 1,
+      "formula": "TrisH+",
+      "name": "TrisH+",
+      "note": "",
+      "source": "textbook value entered from memory (CRC-type); unverified",
+      "verified": false
+    }
+  },
+  "theta": {
+    "Cl-|HSO4-": {
+      "added": "seed",
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "theta": -0.006,
+      "verified": false
+    },
+    "Cl-|OH-": {
+      "added": "seed",
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "theta": -0.05,
+      "verified": false
+    },
+    "Cl-|SO4-2": {
+      "added": "seed",
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "theta": 0.02,
+      "verified": false
+    },
+    "H+|Na+": {
+      "added": "seed",
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "theta": 0.036,
+      "verified": false
+    },
+    "OH-|SO4-2": {
+      "added": "seed",
+      "note": "starter value; confirm",
+      "source": "Pitzer 1991",
+      "theta": -0.013,
+      "verified": false
+    }
+  },
+  "version": 1
+}

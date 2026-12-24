@@ -30,7 +30,7 @@ REFERENCES = {
         cite="Pitzer, K.S. and Mayorga, G. (1973) Thermodynamics of electrolytes. II. Activity and osmotic "
              "coefficients for strong electrolytes with one or both ions univalent. J. Phys. Chem. 77, 2300-2308.",
         doi="", status="implemented",
-        used_for="Binary parameters for simple 1:1, 2:1 and 1:2 electrolytes (starter set in locker.py, unverified)."),
+        used_for="Binary parameters for simple 1:1, 2:1 and 1:2 electrolytes (starter set in locker.py)."),
     "PitzerRoySilvester1977": dict(
         cite="Pitzer, K.S., Roy, R.N. and Silvester, L.F. (1977) Thermodynamics of electrolytes. 7. Sulfuric "
              "acid. J. Am. Chem. Soc. 99(15), 4930-4936.",
@@ -95,19 +95,41 @@ REFERENCES = {
         doi="", status="implemented",
         used_for="Salinity-conductivity relation below S = 2 (pss78.py)."),
     "MoSpeciation": dict(
-        cite="Mo(VI) formation constants (MoO4(2-) protonation, Mo7O24(6-) and its protonated forms) taken from the equilibrium-data "
-             "compilation at equilibriumdata.github.io/docs/COST/Mo.pdf, which cites Baes & Mesmer (1976), Jolivet (2000), NIST 46 and "
-             "Crea et al. (2017); see also Cruywagen & Heyns, J. Chem. Soc. Dalton Trans. 1987, 2149 (title from search results). "
-             "I could not match each number to its original source, so the set used is unverified.",
+        cite="Crea, F., De Stefano, C., Irto, A., Milea, D., Pettignano, A. and Sammartano, S. (2017) Modeling the acid-base properties of "
+             "molybdate(VI) in different ionic media, ionic strengths and temperatures, by EDH, SIT and Pitzer equations. J. Mol. Liq. 229, "
+             "15-26. Values read from the compilation at equilibriumdata.github.io/docs/COST/Mo.pdf (the paper itself was not read).",
         doi="", status="implemented",
-        used_for="Molybdate monomer protonation and heptamolybdate formation constants (log beta at 25 C, I = 0)."),
+        used_for="Molybdate protonation and heptamolybdate formation constants (log beta at 25 C, I = 0), used as one consistent set."),
+    "Goldberg2002": dict(
+        cite="Goldberg, R.N., Kishore, N. and Lennen, R.M. (2002) Thermodynamic quantities for the ionization reactions of buffers. "
+             "J. Phys. Chem. Ref. Data 31, 231-370. Values read from the authors' CRC summary table.",
+        doi="10.1063/1.1416902", status="implemented",
+        used_for="pKa and heat of ionization of acetic, boric, carbonic, citric, oxalic, phosphoric, phthalic, sulfuric (2nd step) and tartaric "
+                 "acids, ammonium and tris."),
+    "CRC84pKa": dict(
+        cite="CRC Handbook of Chemistry and Physics, 84th ed. (2004), acid dissociation constants, as reproduced in the open textbook "
+             "Introductory Chemistry (opentextbc.ca), Appendix B.",
+        doi="", status="implemented", used_for="pKa of hydrofluoric and formic acids."),
+    "VanysekPhreeqc": dict(
+        cite="Vanysek, P., Ionic conductivity and diffusion at infinite dilution, CRC Handbook of Chemistry and Physics; and USGS PHREEQC v3 "
+             "diffusion coefficients. Both read from the table at aqion.de/en/site/diffusion-coefficients.",
+        doi="", status="implemented", used_for="Check on limiting ion conductivities; the values used agree within 4 %, except where replaced "
+             "by the table value. H2PO4- and HPO4(2-) follow Vanysek; PHREEQC is about 10 % lower."),
+    "Parker1965": dict(
+        cite="Parker, V.B. (1965) Thermal properties of aqueous uni-univalent electrolytes. NSRDS-NBS 2. Values read from reproductions of the "
+             "CRC Handbook table that is based on it.",
+        doi="10.6028/NBS.NSRDS.2", status="implemented", used_for="Heats of solution at infinite dilution for simple 1:1 salts, bases and acids."),
+    "HMW1984": dict(
+        cite="Harvie, C.E., Moller, N. and Weare, J.H. (1984) The prediction of mineral solubilities in natural waters. Geochim. Cosmochim. "
+             "Acta 48, 723-751. Values read from the University of East Anglia AIM parameter list and USGS PHREEQC documentation.",
+        doi="", status="implemented", used_for="Pitzer values for Na-Cl, Na-HSO4 and Na-OH, and the mixing terms theta and psi."),
     "Davies1962": dict(
         cite="Davies, C.W. (1962) Ion Association. Butterworths, London. (Davies equation; citation from memory.)",
         doi="", status="implemented",
         used_for="Activity coefficients outside the Pitzer-covered systems: log g = -A z^2 [sqrt(I)/(1+sqrt(I)) - 0.3 I]."),
     "CRCHandbook": dict(
         cite="CRC Handbook of Chemistry and Physics (any recent edition). Dissociation constants, enthalpies and "
-             "limiting ionic conductivities. Starter values in this app were entered from memory and are unverified.",
+             "limiting ionic conductivities. General source for the starter values that are still marked 'not yet checked'.",
         doi="", status="implemented",
         used_for="pKa, enthalpy and limiting molar ionic conductivity (lambda0) starter values."),
     "UNESCO1983": dict(
@@ -122,7 +144,7 @@ REFERENCES = {
         "ThermalModel": dict(
         cite="Temperature estimate: heats of solution (as supplied, into water), H+ + OH- neutralisation at -55.8 kJ/mol "
              "and a linear solution heat-capacity fit are this app's own approximations. Values were entered from memory "
-             "(CRC-type tables) and are unverified.",
+             "(CRC-type tables) except where Parker 1965 is cited.",
         doi="", status="implemented",
         used_for="Adiabatic temperature change after each addition; accurate only to a best guess."),
     "ConductivityModel": dict(

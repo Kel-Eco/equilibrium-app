@@ -224,19 +224,9 @@ def solve_sulfate_system(inputs, temp_C=25.0, locker=None):
         warnings.append(f"I = {res['I']:.2f} mol/kg exceeds the 6 mol/kg range these parameters were fit to.")
     if not 273.15 <= T <= 323.15:
         warnings.append("Temperature outside 0-50 C: A_phi fit and parameters are not validated.")
-    psi_missing = [ids for kind, *ids in sorted(model.missing) if kind == "psi"]
-    for kind, *ids in sorted(model.missing):
-        if kind != "psi":
-            warnings.append(f"Missing {kind} parameter for {', '.join(ids)}; treated as 0.")
-    if psi_missing:
-        warnings.append(f"{len(psi_missing)} ternary (psi) mixing terms are missing and treated as 0, "
-                        f"e.g. {', '.join(psi_missing[0])}.")
-    used = [k for k in L.data["binary"] if all(i in sp and sp[i] > 1e-9 for i in k.split("|"))]
-    if any(not L.data["binary"][k]["verified"] for k in used):
-        warnings.append("Some parameters used are marked unverified in the locker.")
     return {"molality": sp, "gamma": gam, "I": res["I"], "pH_free": pH_free,
             "pH_total": -math.log10(total_acid * 1.0) if total_acid > 0 else None,
-            "a_w": a_w, "phi": res["phi"], "K_HSO4": K, "trace": trace, "warnings": warnings,
+            "a_w": a_w, "phi": res["phi"], "K_HSO4": K, "trace": trace, "warnings": warnings, "missing": sorted(model.missing),
             "a_H": sp["H+"] * gam["H+"], "a_SO4": sp["SO4-2"] * gam["SO4-2"]}
 
 

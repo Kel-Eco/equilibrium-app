@@ -5,9 +5,8 @@ anything you or the app already stored. All constants here are typical textbook 
 (CRC-type tables). They are marked unverified; check before research use. Heats of solution that are not
 listed are left empty, and the app then says the temperature change is underestimated.
 
-Not included on purpose: molybdate / molybdic acid and phosphomolybdate. They form polymeric species
-(for example heptamolybdate) whose distribution depends on pH and concentration, and this model has no
-parameters for them yet. Adding a simple monomeric salt would give misleading answers.
+After this runs, checked_constants.apply() replaces and marks the values that were compared with a published table.
+Molybdate is modelled with heptamolybdate species; phosphomolybdate (the colour reaction) is not included.
 """
 SRC = "textbook value entered from memory (CRC-type); unverified"
 SULF = "sulfuric acid (2nd step)"
@@ -40,12 +39,12 @@ IONS = [
 ]
 
 # Mo(VI): n MoO4(2-) + h H+ <=> species; log beta (25 C, I = 0) from the Mo.pdf compilation; unverified. Note: pKa values of the monomer
-# ladder are 8.12 - 4.47 = 3.65 and 4.47 (log K1 = 4.47, log beta2 = 8.12). Mo7O24 protonation steps 4.4, 3.5, 2.5.
+# ladder are 8.12 - 4.47 = 3.65 and 4.47 (log K1 = 4.47, log beta2 = 8.12). Final values are set in checked_constants.py.
 MO_POLYMERS = [
     {"id": "Mo7O24-6", "charge": -6, "n": 7, "h": 8, "logb": 51.93},
-    {"id": "HMo7O24-5", "charge": -5, "n": 7, "h": 9, "logb": 56.33},
-    {"id": "H2Mo7O24-4", "charge": -4, "n": 7, "h": 10, "logb": 59.83},
-    {"id": "H3Mo7O24-3", "charge": -3, "n": 7, "h": 11, "logb": 62.33},
+    {"id": "HMo7O24-5", "charge": -5, "n": 7, "h": 9, "logb": 58.90},
+    {"id": "H2Mo7O24-4", "charge": -4, "n": 7, "h": 10, "logb": 64.63},
+    {"id": "H3Mo7O24-3", "charge": -3, "n": 7, "h": 11, "logb": 68.68},
 ]
 A = lambda **k: k           # readability
 # name: dict(formula, kind, acids, ions, assay, density, dH, acid_eq, base_eq, aliases, note)

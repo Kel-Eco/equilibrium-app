@@ -127,7 +127,7 @@ def build_tree(res):
         "starting conductivity.",
         ["κ₀ = Σ λ₀,i × c_i"],
         [("κ₀", "conductivity with no ion-interaction correction", "mS/cm"),
-         ("λ₀,i", "limiting molar conductivity of ion i, from the compound store (unverified)", "S cm² mol⁻¹"),
+         ("λ₀,i", "limiting molar conductivity of ion i, from the chemical locker", "S cm² mol⁻¹"),
          ("c_i", "molarity of ion i", "mol/L")],
         needs=["conc"])
 
@@ -198,7 +198,7 @@ def build_tree(res):
                 ["n MoO₄²⁻ + h H⁺ ⇌ species + water,   β = a_species / (a_MoO₄ⁿ a_Hʰ)",
                  "m_species = β a_MoO₄ⁿ a_Hʰ / γ_species",
                  "m_Mo,total = m_monomers + Σ n_j m_j   (solved for the free monomer)"],
-                [("β", "overall formation constant at 25 °C, I = 0 (locker, unverified)", "—"),
+                [("β", "overall formation constant at 25 °C, I = 0 (locker)", "—"),
                  ("n", "number of molybdenum atoms in the species", "—"), ("h", "number of H⁺ consumed", "—"),
                  ("a_MoO₄", "activity of the MoO₄²⁻ monomer", "—"), ("a_H", "H⁺ activity", "—"),
                  ("m_Mo,total", "total molybdenum added", "mol/kg")],
@@ -239,7 +239,7 @@ def build_tree(res):
             "Short-range interactions between each cation and anion, taken from the locker.",
             ["B = β₀ + β₁ g(α₁√I) + β₂ g(α₂√I)",
              "g(x) = 2 [1 − (1 + x) e⁻ˣ] / x²", "C = Cφ / (2 √|z_M z_X|)"],
-            [("β₀, β₁, β₂, Cφ", "binary parameters from the locker (unverified)", "—"),
+            [("β₀, β₁, β₂, Cφ", "binary parameters from the locker", "—"),
              ("α₁, α₂", "shape constants", "kgᵒ·⁵ mol⁻°·⁵")],
             needs=["ionic_strength"], value=_tv(tr, "Binary terms"))
         N["mixing"] = _N(
@@ -461,7 +461,7 @@ def _worked(N, res, pitzer):
         if F is not None:
             W["dh_F"].append(f"F = {part:.5f} + Σ m_c m_a B′_ca = {F:.5f}  (the B′ sum is evaluated inside the solver)")
         pz = c.get("pitz", {})
-        W["binary"] = [f"{ca}|{an}: β₀ = {b0:g}, β₁ = {b1:g}, β₂ = {b2:g}, Cφ = {cp_:g}   (locker, unverified)" for ca, an, b0, b1, b2, cp_ in pz.get("binary", [])]
+        W["binary"] = [f"{ca}|{an}: β₀ = {b0:g}, β₁ = {b1:g}, β₂ = {b2:g}, Cφ = {cp_:g}   (locker)" for ca, an, b0, b1, b2, cp_ in pz.get("binary", [])]
         W["binary"].append("B and C are evaluated numerically from these inside the solver.")
         W["mixing"] = [f"θ({i}, {j}) = {t:g}" for i, j, t in pz.get("theta", [])] + [f"ψ({i}, {j}, {k}) = {p:g}" for i, j, k, p in pz.get("psi", [])]
         W["mixing"] = W["mixing"] or ["No θ or ψ terms apply to the species present."]
@@ -534,10 +534,10 @@ def to_html(N, roots, open_all=False):
         if i in shown:
             return f'<div class="ref" style="margin-left:{12*depth}px">↳ {e(n["name"])} (shown above)</div>'
         shown.add(i)
-        body = "<pre>" + e("\n".join(n["eq"])) + "</pre>"
+        body = "<pre>" + e("\n".join(n["eq"])).replace("\n", "<br>") + "</pre>"
         body += "<table>" + "".join(f"<tr><td>{e(s)}</td><td>{e(m)}</td><td>{e(u)}</td></tr>" for s, m, u in n["legend"]) + "</table>"
         if n.get("worked"):
-            body += '<div class="val"><b>With your numbers:</b></div><pre>' + e("\n".join(n["worked"])) + "</pre>"
+            body += '<div class="val"><b>With your numbers:</b></div><pre>' + e("\n".join(n["worked"])).replace("\n", "<br>") + "</pre>"
         elif n["value"]:
             body += f'<div class="val"><b>This result:</b> {e(n["value"])}</div>'
         if n["note"]:

@@ -5,5 +5,7 @@ pH, ionic strength, conductivity, temperature and the equations behind each numb
 
 Run locally: `pip install -r requirements.txt` then `streamlit run app.py`.
 
-Constants in the chemical locker marked unverified are from memory and must be checked
-against the cited literature before any research use.
+Constants: `checked_constants.py` lists every value that was compared with a published table and names the source. Anything
+not listed there was entered from memory and must be checked before research use; the app names such values when a mixture uses them.
+
+On a hosted server each visit has its own private copy of the lockers. Visitors keep their work with the backup file.

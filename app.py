@@ -15,6 +15,9 @@ import pss78
 import datadir
 import sys
 import safety
+import backup
+import checked_constants
+from ppe_svg import ppe_html
 from solutions import SolutionStore, SolutionError
 
 st.set_page_config(page_title="Equilibrium beaker", layout="wide")
@@ -23,27 +26,49 @@ BADGE = {"good": "#2e7d32", "estimated": "#b26a00", "low": "#c62828", "unreliabl
 
 
 def get_beaker():
-    if "beaker" not in st.session_state:
-        loc = Locker(datadir.path("locker.json"))
-        st.session_state.locker = loc
-        st.session_state.store = CompoundStore(loc)
+    ss = st.session_state
+    if "beaker" not in ss:
+        import os
+        d = datadir.session_dir()              # on the hosted app: a private folder for this visit
+        loc = Locker(os.path.join(d, "locker.json"))
+        ss.locker, ss.store = loc, CompoundStore(loc, os.path.join(d, "compounds.json"))
         import extra_chemicals
-        extra_chemicals.install(loc, st.session_state.store)
-        st.session_state.beaker = Beaker(loc, st.session_state.store)
+        extra_chemicals.install(loc, ss.store)
+        checked_constants.apply(loc, ss.store)
         # the beaker starts empty: the user fills it first (no dry chemicals before there is water)
-        st.session_state.solstore = SolutionStore()
-        st.session_state.popped = set()
-        st.session_state.flash = None
-    return st.session_state.beaker
+        ss.solstore = SolutionStore(os.path.join(d, "solutions.json"))
+        ss.cleared = set()                     # chemicals whose hazard note was cleared this visit
+        ss.pick_n = 0
+        ss.beaker = Beaker(loc, ss.store)
+    return ss.beaker
 
 
-@st.dialog("\u26a0 Safety warning")
-def safety_dialog(items, disclaimer):
-    for i in items:
-        st.markdown(f"**{i['title']}**  \n{i['text']}")
-    st.caption(disclaimer)
-    if st.button("I understand", type="primary"):
+@st.dialog("Before you add this chemical", dismissible=False)
+def hazard_dialog(name, formula, notes):
+    st.markdown(f"**{name[0].upper() + name[1:]}** ({formula})")
+    for lvl, _, text in notes:
+        (st.error if lvl == "danger" else st.warning)(text)
+    ppe = [p for p in safety.PPE if p in safety.BASE or any(p in extra for _, extra, _ in notes)]
+    st.markdown("**Wear or use:** " + ", ".join(safety.PPE[p][0].lower() for p in ppe) + ".")
+    st.caption(safety.DISCLAIMER)
+    a, b = st.columns(2)
+    if a.button("I understand", type="primary", width="stretch"):
+        st.session_state.cleared.add(name)
         st.rerun()
+    if b.button("Choose another", width="stretch"):
+        st.session_state.pick_n += 1           # a new widget key empties the list selection
+        st.rerun()
+
+
+def show_equation(N, node, key):
+    """Equation panel with a close button."""
+    with st.container(border=True):
+        h1, h2 = st.columns([4, 1])
+        h1.markdown(f"**{N[node]['name']}**")
+        if h2.button("Close", key=key):
+            st.session_state.eq_focus = None
+            st.rerun()
+        st.markdown(equations.to_html(N, [node], True), unsafe_allow_html=True)
 
 
 # which equation explains which table column / metric
@@ -78,7 +103,7 @@ def main():
     store, locker = st.session_state.store, st.session_state.locker
     solstore = st.session_state.solstore
     st.title("Equilibrium beaker")
-    st.caption("Research and teaching sketch. Check the confidence label and warnings on every result.")
+    st.caption("Research and teaching tool. Check the confidence label and the messages under the beaker with every result.")
 
     # ---------------------------------------------------------------- sidebar: fill
     with st.sidebar:
@@ -101,7 +126,6 @@ def main():
         if st.button("Fill beaker", type="primary", width='stretch'):
             try:
                 b.fill("DI" if kind == "Deionized water" else "seawater", vol, S, T_C=T)
-                st.session_state.popped = set()
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -114,8 +138,13 @@ def main():
         if q and not names:
             sug = store.suggest(q)
             st.warning("No match. " + (("Did you mean: " + "; ".join(sug) + "?") if sug else "Add it in the locker section below."))
-        pick = st.selectbox("Chemical", names, format_func=lambda n: f"{store.get(n)['formula']}  —  {n}") if names else None
+        pick = st.selectbox("Chemical", names, format_func=lambda n: f"{store.get(n)['formula']}  —  {n}",
+                            index=None, placeholder="Choose a chemical", key=f"pick_{st.session_state.pick_n}") if names else None
         c = store.get(pick) if pick else None
+        notes = [h for h in safety.chemical_hazards(pick, store) if h[0] != "info"] if pick else []
+        blocked = bool(notes) and pick not in st.session_state.cleared
+        if blocked:
+            hazard_dialog(pick, c["formula"], notes)
         by = st.radio("Amount by", ["Mass (g)", "Volume (mL)"], horizontal=True)
         molarity = None
         if by == "Mass (g)":
@@ -131,7 +160,7 @@ def main():
         empty = b.water_g <= 0
         if empty:
             st.caption("The beaker is empty. Fill it (step 1) before adding chemicals.")
-        if c1.button("Add & mix", type="primary", disabled=pick is None or empty, width="stretch"):
+        if c1.button("Add & mix", type="primary", disabled=pick is None or empty or blocked, width="stretch"):
             if by == "Mass (g)":
                 run_add(b, lambda: b.add(pick, amt))
             else:
@@ -143,7 +172,6 @@ def main():
         if st.button("Reset: empty the beaker", width="stretch"):
             b.reset()
             b.T0 = b.T = float(T)          # the starting temperature is unlocked again
-            st.session_state.popped = set()
             st.session_state.prev_result = None
             st.session_state.eq_focus = None
             st.rerun()
@@ -154,7 +182,8 @@ def main():
         st.divider()
         st.header("3. Solution locker")
         with st.expander("Save or reuse a named solution"):
-            st.caption("Saves the beaker's recipe and composition to solutions.json (on a computer: next to the app; in the browser version: this browser's storage).")
+            st.caption("Saves the beaker's recipe and composition under a name. " + ("Only you can see what you save, and it lasts for this visit. "
+                       "Download the backup file below to keep it." if datadir.is_private() else "It stays on this device."))
             sname = st.text_input("Name for the current solution", key="sol_name")
             snotes = st.text_area("Notes (optional)", key="sol_notes", height=70)
             sover = st.checkbox("Overwrite if the name exists", key="sol_over")
@@ -179,14 +208,12 @@ def main():
                            f"{snap['kappa_mScm']:.3g} mS/cm, {snap['T']:.1f} \u00b0C, {snap['volume_mL']:.0f} mL "
                            f"({snap['model']}, {snap['confidence']}). Recipe: {len(sol['recipe'])} additions.")
                 sv = st.number_input("Volume to add as a reagent (mL)", 0.0, 1500.0, 10.0, 1.0, key="sol_vol")
-                r1, r2 = st.columns(2)
-                if r1.button("Add as reagent", width="stretch", disabled=b.water_g <= 0, key="sol_add"):
+                if st.button("Add as reagent", width="stretch", disabled=b.water_g <= 0, key="sol_add"):
                     run_add(b, lambda: b.add_solution(sol, sv))
-                if r2.button("Load recipe", width="stretch", key="sol_load",
+                if st.button("Load recipe", width="stretch", key="sol_load",
                              help="Replaces the beaker contents with this solution's recipe, step by step."):
                     try:
                         b.replay(sol, solstore)
-                        st.session_state.popped = set()
                         st.rerun()
                     except (SolutionError, ValueError, KeyError) as e:
                         st.error(f"Could not rebuild this recipe: {e}")
@@ -195,111 +222,143 @@ def main():
                     st.rerun()
                 st.caption("As a reagent, only the totals are used: the speciation is re-solved in the new beaker. The reagent is "
                            "taken to be at the starting temperature and no heat of mixing is included.")
+            st.markdown("---")
+            st.markdown("**Backup file**")
+            st.caption("Holds your saved solutions and any chemicals you added.")
+            if sys.platform == "emscripten":
+                st.code(backup.dump(store, solstore), language=None, height=120)
+            else:
+                st.download_button("Download backup", backup.dump(store, solstore), file_name=f"equilibrium_backup_{datetime.now():%Y%m%d}.json",
+                                   mime="application/json", width="stretch")
+            up = st.file_uploader("Restore from a backup", type="json", key="bk_up")
+            if up is not None and st.button("Restore", width="stretch"):
+                try:
+                    added, skipped = backup.restore(up.getvalue().decode("utf-8"), store, solstore)
+                    st.session_state.bk_note = (f"Restored {len(added)} item(s)." + (" Skipped: " + "; ".join(skipped) + "." if skipped else ""))
+                    st.rerun()
+                except (ValueError, UnicodeDecodeError) as e:
+                    st.error(str(e))
+            if st.session_state.get("bk_note"):
+                st.success(st.session_state.pop("bk_note"))
 
-    # ---------------------------------------------------------------- main
-    left, right = st.columns([1, 2])
+    # ---------------------------------------------------------------- main: three matching rows
+    la = b.last_add
+    anim = la if (show_anim and la and la["id"] != st.session_state.get("anim_done")) else None
+    delay = bool(anim and st.session_state.get("prev_result"))
+    if la:
+        st.session_state.anim_done = la["id"]          # play each addition's animation once
+    r = None
+    if b.water_g > 0:
+        try:
+            r = st.session_state.prev_result if delay else b.result()
+        except Exception as e:
+            st.error(f"Could not solve this composition: {e}")
+    N, roots = equations.build_tree(r) if r else ({}, [])
+    WIDTHS = [2, 3]
+
+    # row 1: beaker | headline numbers
+    left, right = st.columns(WIDTHS)
     with left:
-        la = b.last_add
-        anim = la if (show_anim and la and la["id"] != st.session_state.get("anim_done")) else None
-        delay = bool(anim and st.session_state.get("prev_result"))
-        if la:
-            st.session_state.anim_done = la["id"]          # play each addition's animation once
         svg = beaker_svg(b.volume_mL(), (b.fill_info or {}).get("S", 0.0), b.T, b.T0, CAPACITY_mL, anim, stirring=b.water_g > 0)
         st.markdown("\n".join(l for l in svg.splitlines() if l.strip()), unsafe_allow_html=True)   # a blank line would end the HTML block
-        if b.volume_mL() > CAPACITY_mL:
-            st.error("The beaker would overflow.")
     with right:
-        r = None
         if b.water_g <= 0:
             st.info("The beaker is empty. Use step 1 in the sidebar to fill it with deionized water or a seawater-proportion solution; the results appear here once there is a solution.")
-        else:
+        if r:
+            if delay:
+                st.info("Adding and mixing\u2026 the results update when the addition is finished.")
+            color = BADGE.get(r["confidence"], "#555")
+            st.markdown(f"<span style='background:{color};color:white;padding:3px 10px;border-radius:10px'>"
+                        f"{r['model']} model \u00b7 confidence: {r['confidence']}</span> &nbsp; {r['conf_note']}", unsafe_allow_html=True)
+            m1, m2, m3 = st.columns(3)
+            m4, m5, m6 = st.columns(3)
+            m1.metric("pH (\u2212log a\u2095)", f"{r['pH']:.2f}")
+            if r["kappa_mScm"] >= 0.01:
+                m2.metric("Conductivity (mS/cm)", f"{r['kappa_mScm']:.3f}")
+            else:
+                m2.metric("Conductivity (\u00b5S/cm)", f"{r['kappa_mScm']*1000:.2f}")
+            m3.metric("Temperature (\u00b0C)", f"{r['T']:.2f}", delta=(f"{r['dT_total']:+.2f} \u00b0C" if r["adds"] else None), delta_color="off")
+            m4.metric("Ionic strength (mol/kg)", f"{r['I']:.4g}")
+            m5.metric("Volume (mL)", f"{r['volume_mL']:.0f}")
+            m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}")
+            for col, key in ((m1, "pH"), (m2, "kappa"), (m3, "T"), (m4, "I"), (m5, "V"), (m6, "rho")):
+                if col.button("\u0192 equation", key=f"eqb_{key}", help="Show the equation behind this value"):
+                    st.session_state.eq_focus, st.session_state.eq_from = METRIC_NODE[key], "value"
+            extra = [f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}."] if r.get("pH_total") is not None else []
+            if "davies_compare" in r:
+                extra.append(f"For comparison, Davies alone gives pH {r['davies_compare']['pH']:.2f}.")
+            if extra:
+                st.caption(" ".join(extra))
+
+    if r:
+        # row 2: protective equipment | species
+        left, right = st.columns(WIDTHS)
+        with right:
+            focus_slot = st.container()
+            st.subheader("Species")
+            st.caption("Click a value to see its equation. Density here is each species' mass per mL of solution.")
+            df = pd.DataFrame(r["species"])
+            ev = st.dataframe(df.style.format({"mol/L": "{:.4g}", "mol/kg water": "{:.4g}", "density (g/mL)": "{:.4g}", "activity coeff.": "{:.3f}"}),
+                              hide_index=True, width='stretch', on_select="rerun", selection_mode="single-cell", key="species_tbl")
             try:
-                r = st.session_state.prev_result if delay else b.result()
-            except Exception as e:
-                st.error(f"Could not solve this composition: {e}")
-                r = None
-            if r and delay:
-                st.info("Adding and mixing\u2026 the table updates when the addition is finished.")
-            if r:
-                color = BADGE.get(r["confidence"], "#555")
-                st.markdown(f"<span style='background:{color};color:white;padding:3px 10px;border-radius:10px'>"
-                            f"{r['model']} model · confidence: {r['confidence']}</span> &nbsp; {r['conf_note']}",
-                            unsafe_allow_html=True)
-                N, roots = equations.build_tree(r)
-                if not delay:
-                    sa = safety.assess(r, b, store)
-                    if sa["items"]:
-                        st.markdown("**Safety notes**")
-                        for lvl, box in (("danger", st.error), ("caution", st.warning), ("info", st.info)):
-                            its = [i for i in sa["items"] if i["level"] == lvl]
-                            if its:
-                                box("\n\n".join(f"**{i['title']}.** {i['text']}" for i in its))
-                        st.caption(sa["disclaimer"])
-                    dk = safety.danger_keys(sa)
-                    new_danger = [i for i in sa["items"] if i["level"] == "danger" and i["key"] not in st.session_state.popped]
-                    st.session_state.popped = dk
-                    if new_danger and b.adds:
-                        safety_dialog([i for i in sa["items"] if i["level"] == "danger"], sa["disclaimer"])
-                m1, m2, m3 = st.columns(3)
-                m4, m5, m6 = st.columns(3)
-                m1.metric("pH (\u2212log a\u2095)", f"{r['pH']:.2f}")
-                if r["kappa_mScm"] >= 0.01:
-                    m2.metric("Conductivity (mS/cm)", f"{r['kappa_mScm']:.3f}")
+                cells = list(ev.selection.cells) if ev is not None else []
+            except Exception:
+                cells = []
+            cell = tuple(cells[0]) if cells else None
+            if cell != st.session_state.get("last_cell"):
+                st.session_state.last_cell = cell
+                if cell is not None and cell[0] < len(df):
+                    node = node_for_cell(df.iloc[cell[0]]["species"], cell[1], N)
+                    if node:
+                        st.session_state.eq_focus, st.session_state.eq_from = node, "value"
+        with left:
+            st.subheader("Warnings and Messages")
+            if delay:
+                st.caption("Updating\u2026")
+            else:
+                sa = safety.assess(r, b, store)
+                if sa["ppe"]:
+                    st.markdown("**To prepare this solution, use:**")
+                    st.markdown(ppe_html(sa), unsafe_allow_html=True)
+                    st.caption("Tap or point at a sign for the hazard." + (" A red ring marks a serious one." if sa["level"] == "danger" else ""))
                 else:
-                    m2.metric("Conductivity (\u00b5S/cm)", f"{r['kappa_mScm']*1000:.2f}")
-                m3.metric("Temperature (\u00b0C)", f"{r['T']:.2f}", delta=(f"{r['dT_total']:+.2f} K" if r["adds"] else None), delta_color="off")
-                m4.metric("Ionic strength (mol/kg)", f"{r['I']:.4g}")
-                m5.metric("Volume (mL)", f"{r['volume_mL']:.0f}")
-                m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}")
-                for col, key in ((m1, "pH"), (m2, "kappa"), (m3, "T"), (m4, "I"), (m5, "V"), (m6, "rho")):
-                    if col.button("\u0192 equation", key=f"eqb_{key}", help="Show the equation behind this value"):
-                        st.session_state.eq_focus = METRIC_NODE[key]
-                if r.get("pH_total") is not None:
-                    st.caption(f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}")
-                st.caption("Density is approximate. The species table's density is each species' mass per mL of solution "
-                           "(molarity \u00d7 molar mass / 1000). Temperature is an approximate adiabatic estimate.")
-                if "davies_compare" in r:
-                    st.caption(f"For comparison, Davies alone gives pH {r['davies_compare']['pH']:.2f}.")
-                focus_slot = st.container()
-                df = pd.DataFrame(r["species"])
-                st.subheader("Species")
-                st.caption("Click a value in the table to see the equation that produces it.")
-                ev = st.dataframe(df.style.format({"mol/L": "{:.4g}", "mol/kg water": "{:.4g}", "density (g/mL)": "{:.4g}", "activity coeff.": "{:.3f}"}),
-                                  hide_index=True, width='stretch', on_select="rerun", selection_mode="single-cell", key="species_tbl")
-                try:
-                    cells = list(ev.selection.cells) if ev is not None else []
-                except Exception:
-                    cells = []
-                cell = tuple(cells[0]) if cells else None
-                if cell != st.session_state.get("last_cell"):
-                    st.session_state.last_cell = cell
-                    if cell is not None and cell[0] < len(df):
-                        node = node_for_cell(df.iloc[cell[0]]["species"], cell[1], N)
-                        if node:
-                            st.session_state.eq_focus = node
-                focus = st.session_state.get("eq_focus")
-                if focus and focus in N:
-                    with focus_slot:
-                        with st.container(border=True):
-                            h1, h2 = st.columns([5, 1])
-                            h1.markdown(f"**Equation for the value you clicked: {N[focus]['name']}**")
-                            if h2.button("Close", key="eq_close"):
-                                st.session_state.eq_focus = None
-                                st.rerun()
-                            st.markdown(equations.to_html(N, [focus], True), unsafe_allow_html=True)
-                for w in r["warnings"]:
-                    st.warning(w)
-                st.subheader("Equations used")
-                st.caption("Simplest first. Indented equations feed the one above them. Hover over \u24d8 for what each one is for, with Wikipedia links. "
-                           "Click a title to open or close it.")
-                open_all = st.checkbox("Expand all equations", value=False)
-                st.markdown(equations.to_html(N, roots, open_all), unsafe_allow_html=True)
-                with st.expander("References used for this result"):
-                    for k in r["refs"]:
-                        ref = REFERENCES[k]
-                        doi = f" https://doi.org/{ref['doi']}" if ref["doi"] else ""
-                        st.markdown(f"**[{k}]** {ref['cite']}{doi}  \n*Used for:* {ref['used_for']}")
-        if b.water_g > 0 and r:
+                    st.markdown("No specific hazard is flagged for this mixture. Eye protection is still good practice.")
+                for i in sa["items"]:
+                    if not i["ppe"]:
+                        st.caption(f"{i['title']}: {i['text']}")
+
+        # row 3: messages | equations
+        left, right = st.columns(WIDTHS)
+        with left:
+            if not delay:
+                st.markdown("**About these numbers**")
+                if not r["messages"]:
+                    st.markdown("Nothing to flag for this mixture.")
+                for m in r["messages"]:
+                    with st.expander(m["title"], icon=":material/warning:" if m["level"] == "warning" else ":material/info:"):
+                        st.markdown(m["text"])
+                        if m["node"] in N and st.button("\u0192 Show the equation", key=f"msg_{m['key']}"):
+                            st.session_state.eq_focus, st.session_state.eq_from = m["node"], "message"
+        with right:
+            msg_slot = st.container()
+            st.subheader("Equations used")
+            st.caption("Simplest first. Indented equations feed the one above them. Hover over \u24d8 for what each one is for, with Wikipedia links. "
+                       "Click a title to open or close it.")
+            open_all = st.checkbox("Expand all equations", value=False)
+            st.markdown(equations.to_html(N, roots, open_all), unsafe_allow_html=True)
+            with st.expander("References used for this result"):
+                for k in r["refs"]:
+                    ref = REFERENCES[k]
+                    doi = f" https://doi.org/{ref['doi']}" if ref["doi"] else ""
+                    st.markdown(f"**[{k}]** {ref['cite']}{doi}  \n*Used for:* {ref['used_for']}")
+        focus = st.session_state.get("eq_focus")
+        if focus in N:
+            with (msg_slot if st.session_state.get("eq_from") == "message" else focus_slot):
+                show_equation(N, focus, "eq_close")
+
+    # ---------------------------------------------------------------- downloads and history
+    with st.container():
+        if r:
             stamp = datetime.now().strftime("%Y%m%d_%H%M")
             if sys.platform == "emscripten":
                 # the browser version cannot start file downloads: show the text with a copy button instead
@@ -318,12 +377,18 @@ def main():
                 st.write("• " + line)
 
     # ---------------------------------------------------------------- lower panels
+    with st.expander("Where every constant comes from"):
+        rows = checked_constants.table(locker, store)
+        ok = sum(x["checked"] == "yes" for x in rows)
+        st.markdown(f"**{ok} of {len(rows)}** constants were compared with a published table. The rest were entered from memory and still need checking. "
+                    "Source names match the reference list below.")
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     with st.expander("All references and their status"):
         for k, ref in REFERENCES.items():
             doi = f" https://doi.org/{ref['doi']}" if ref["doi"] else ""
             st.markdown(f"**[{k}]** ({ref['status']}) {ref['cite']}{doi}  \n*Used for:* {ref['used_for']}")
     with st.expander("Chemical locker: add a chemical or ion"):
-        st.caption("A source is required. New entries are saved as unverified.")
+        st.caption("A source is required. New entries count as not yet checked.")
         with st.form("addion"):
             st.markdown("**New ion**")
             a, c_, d = st.columns(3)
@@ -331,7 +396,7 @@ def main():
             isrc = st.text_input("Source", key="isrc")
             if st.form_submit_button("Add ion"):
                 try:
-                    store.add_ion(iid, ichg, ilam, isrc); st.success("Added.")
+                    store.add_ion(iid, ichg, ilam, isrc); store.data["ions"][iid]["user"] = True; store.save(); st.success("Added.")
                 except (CompoundError, ValueError) as e:
                     st.error(str(e))
         with st.form("addcomp"):
@@ -343,10 +408,10 @@ def main():
             ions = st.multiselect("Ions released", list(store.data["ions"]))
             ion_n = {i: st.number_input(f"mol {i} per mol", 0.0, 10.0, 1.0, key=f"in_{i}") for i in ions}
             src = st.text_input("Source", key="csrc")
-            hz = st.text_input("Hazard note shown in the safety warnings (optional)", key="chz")
+            hz = st.text_input("Hazard note (optional): shown when the chemical is chosen", key="chz")
             if st.form_submit_button("Add compound"):
                 try:
-                    store.add_compound(n, f, k, acid_n, ion_n, src, assay, hazard=hz); st.success("Added.")
+                    store.add_compound(n, f, k, acid_n, ion_n, src, assay, hazard=hz); store.data["compounds"][n.strip()]["user"] = True; store.save(); st.success("Added.")
                 except (CompoundError, ValueError) as e:
                     st.error(str(e))
 

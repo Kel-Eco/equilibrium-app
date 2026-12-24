@@ -2,9 +2,9 @@
 
 Activity models
   Pitzer  - only when the contents are limited to Na+, Cl-, H+, OH-, sulfate/bisulfate at 20-30 C
-            (pitzer.solve_sulfate_system). Parameters are unverified, so it is labelled 'estimated'.
+            (pitzer.solve_sulfate_system). Labelled 'good' for sodium chloride/hydroxide solutions whose values are checked.
   Davies  - everything else. Concentrations are treated on the molal scale. Labelled by ionic strength.
-Every result carries the equations used, the references involved, and warnings.
+Every result carries the equations used, the references involved, and messages (messages.py) that apply to the mixture.
 """
 import math
 from scipy.optimize import brentq
@@ -432,7 +432,7 @@ class Beaker:
         charges = {"H+": 1, "OH-": -1, "Na+": 1, "Cl-": -1, "HSO4-": -1, "SO4-2": -2}
         sp = {k: v for k, v in r["molality"].items()}
         return {"molality": sp, "gamma": r["gamma"], "charges": charges, "I": r["I"], "pH": r["pH_free"],
-                "pH_total": r["pH_total"], "trace": r["trace"], "warnings": r["warnings"], "model": "Pitzer",
+                "pH_total": r["pH_total"], "trace": r["trace"], "missing": r["missing"], "model": "Pitzer",
                 "phi": r["phi"], "a_w": r["a_w"], "K": r["K_HSO4"], "Kw": 10 ** -pKw(self.T + 273.15)}
 
     # ------------------------------------------------------------ result
@@ -449,65 +449,44 @@ class Beaker:
         if self.water_g <= 0:
             raise ValueError("The beaker is empty.")
         w_kg = self.water_g / 1000.0
-        warnings, refs = [], ["Davies1962", "CRCHandbook", "UNESCO1983", "WaterKw", "ConductivityModel"]
+        pitzer_error, pitzer_T = None, False
+        refs = ["Davies1962", "CRCHandbook", "UNESCO1983", "WaterKw", "ConductivityModel"]
         fallback = None
         res = None
         if self._pitzer_eligible():
             try:
                 res = self._pitzer(w_kg)
                 refs += ["Pitzer1991", "PitzerRoySilvester1977", "PitzerMayorga1973", "Humphreys2022"]
-                warnings += res["warnings"]
                 try:
                     fallback = self._davies(w_kg)
                 except RuntimeError:
                     fallback = None
             except Exception as e:  # fall back, but say so
-                warnings.append(f"Pitzer calculation failed ({e}); using Davies.")
+                pitzer_error = str(e)
                 res = None
         if res is None:
             res = self._davies(w_kg)
-            if self._pitzer_composition_ok() and not 20 <= self.T <= 30:
-                warnings.append(f"The temperature is {self.T:.1f} \u00b0C, outside the 20\u201330 \u00b0C range where the Pitzer parameters "
-                                "apply, so Davies is used for this solution.")
+            pitzer_T = self._pitzer_composition_ok() and not 20 <= self.T <= 30
         I = res["I"]
         m = res["molality"]
         if self._polymers():
             refs += ["MoSpeciation"]
-            warnings.append("Molybdate speciation uses formation constants from a data compilation (unverified), no temperature "
-                            "dependence, and Davies activity coefficients, which are poor for highly charged polymolybdate ions "
-                            "above I ~ 0.1. Treat polymer/monomer ratios as indicative only. Reduction and colour formation are not modelled.")
         dens = self.density()
         conc = {i: v * w_kg / (self.volume_mL() / 1000.0) for i, v in m.items() if v > 1e-12}
         kappa_raw = self.conductivity(conc, I)
         kappa = kappa_raw * self.kappa_factor
 
         if res["model"] == "Pitzer":
-            conf = "estimated" if I <= 6 else "out of range"
-            conf_note = "Pitzer parameters in the locker are unverified; H2SO4 gamma was about 10% low at 0.1 m in my earlier check."
+            used = [r for k, r in self.locker.data["binary"].items() if all(m.get(i, 0) > 1e-4 for i in k.split("|"))]
+            checked = all(r.get("ref") for r in used) and not self.acids.get(SW_SALT, 0) > 0
+            conf = "out of range" if I > 6 else "good" if checked else "estimated"
+            conf_note = f"Pitzer model at I = {I:.3g} mol/kg."
         else:
             conf = "good" if I <= 0.1 else "estimated" if I <= 0.5 else "low" if I <= 2 else "unreliable"
             conf_note = f"Davies equation at I = {I:.3g} mol/kg."
-            if I > 0.5:
-                warnings.append("Davies is not reliable above about 0.5 mol/kg; seawater-strength results are rough.")
         if self.fill_info and self.fill_info["S"] > 0:
-            warnings.append("Seawater fill has no carbonate or borate alkalinity, so its starting pH is that of the neutral "
-                            "salt solution (about 7), not the real value near 8. Add NaHCO3 to represent alkalinity.")
-            warnings.append("Seawater activity coefficients here are Davies only. My Pitzer seawater calculation did not "
-                            "reproduce the published reference values and is not used.")
             refs += ["PSS78", "Hill1986", "WatersMillero2013"]
-            warnings.append(f"Conductivity was scaled by {self.kappa_factor:.3f} to match PSS-78 for the starting fill; "
-                            "that factor is applied to later additions too, which is only approximate.")
-        for i in m:
-            if i in self.store.data["ions"] and not self.store.ion(i)["verified"] and m[i] > 1e-6:
-                warnings.append("Some ionic conductivities and acid constants are textbook values entered from memory and are unverified.")
-                break
         vol = self.volume_mL()
-        if vol > CAPACITY_mL:
-            warnings.append(f"Volume is {vol:.0f} mL, over the {CAPACITY_mL:.0f} mL beaker: it would overflow.")
-        elif vol > 0.8 * CAPACITY_mL:
-            warnings.append(f"Beaker is over 80% full ({vol:.0f} of {CAPACITY_mL:.0f} mL); stirring may splash.")
-        if any(self.locker.data["acids"][a].get("members") and a == "ammonium" for a in self.acids if self.acids[a] > 0):
-            warnings.append("Ammonia is volatile; loss to air is not modelled.")
 
         rows = []
         for i, v in sorted(m.items(), key=lambda kv: -kv[1]):
@@ -522,7 +501,7 @@ class Beaker:
                          "density (g/mL)": dens_i / 1000.0, "activity coeff.": res["gamma"].get(i, 1.0)})
         out = {"pH": res["pH"], "pH_total": res.get("pH_total") if self.acids.get(SW_SALT, 0) > 0 else None, "I": I, "kappa_mScm": kappa, "kappa_raw": kappa_raw,
                "volume_mL": vol, "density": dens, "model": res["model"], "confidence": conf, "conf_note": conf_note,
-               "species": rows, "warnings": list(dict.fromkeys(warnings)), "trace": list(res["trace"]),
+               "species": rows, "pitzer_error": pitzer_error, "pitzer_T": pitzer_T, "pitzer_missing": res.get("missing", []), "trace": list(res["trace"]),
                "refs": list(dict.fromkeys(refs)), "T": self.T,
                "totals": {k: v / w_kg for k, v in {**self.ions, **self.acids}.items() if v > 0},
                "has_sulfate": self.acids.get(SW_SALT, 0) > 0, "water_kg": w_kg, "kappa_factor": self.kappa_factor, "fill": self.fill_info}
@@ -541,13 +520,8 @@ class Beaker:
         out["dT_total"] = self.T - self.T0
         out["adds"] = [dict(a) for a in self.adds]
         out["heat_missing"] = [a["compound"] for a in self.adds if a["dH"] is None]
-        if out["heat_missing"]:
-            out["warnings"].append("No heat-of-solution value is stored for: " + ", ".join(dict.fromkeys(out["heat_missing"])) +
-                                   ". Their own heat is not included, so the temperature change is underestimated.")
         if self.adds:
             out["refs"].append("ThermalModel")
-            out["warnings"].append("Temperature is an approximate adiabatic estimate (heats of solution into water plus "
-                                   "neutralisation, no heat loss, no concentration dependence).")
         out["calc"] = {"T": self.T, "T_K": self.T + 273.15, "T0": self.T0, "w_kg": w_kg, "V_mL": vol, "rho": dens / 1000.0,
                        "rho_w": water_density(self.T) / 1000.0, "water_g": self.water_g, "dissolved_g": self.dissolved_g,
                        "frac": self.mass_fraction_dissolved(), "cp": cp_solution(self.mass_fraction_dissolved()),
@@ -582,6 +556,15 @@ class Beaker:
                             if rec:
                                 pz["psi"].append((grp[x], grp[y], o, rec["psi"]))
             out["calc"]["pitz"] = pz
+        src = {s_.get(k) for a, v in self.acids.items() if v > 0 for s_ in self.locker.data["acids"][a]["steps"] for k in ("pKa_ref", "dH_ref")}
+        src |= {self.store.data["ions"][i].get("ref") for i in m if i in self.store.data["ions"] and m[i] > 1e-9}
+        src |= {self.store.data["compounds"].get(a["compound"], {}).get("dH_ref") for a in self.adds}
+        if res["model"] == "Pitzer":
+            src.add("HMW1984")
+        out["refs"] = list(dict.fromkeys(out["refs"] + sorted(x for x in src if x)))
+        from messages import build
+        out["messages"] = build(out, self)
+        out["warnings"] = [f"{g['title']}. {g['text']}" for g in out["messages"]]
         return out
 
 

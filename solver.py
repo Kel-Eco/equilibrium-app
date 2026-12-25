@@ -16,6 +16,7 @@ from pitzer import pK_vant_hoff, pKw
 import activity
 from activity import debye_A
 import pss78
+import air_co2
 
 R_GAS = 8.314462618
 SW_SALT = "sulfuric acid (2nd step)"
@@ -27,6 +28,9 @@ FILL_LIMIT_mL = 1000.0     # largest starting fill; leaves headroom for addition
 # Seawater at S = 35 (Waters & Millero reference composition), mol per kg of water
 SW35 = {"Na+": 0.4861818, "Mg+2": 0.05474020, "Ca+2": 0.01075004, "K+": 0.01058004, "Cl-": 0.5692021}
 SW35_SULFATE = 0.02927011
+# Natural seawater at S = 35: Reference Composition totals (Millero et al. 2008), mol per kg of water. Carbon is set by the air.
+NAT35 = {"Na+": 0.4860597, "Mg+2": 0.0547421, "Ca+2": 0.0106568, "K+": 0.0105797, "Sr+2": 0.0000940, "Cl-": 0.5657647, "Br-": 0.0008728}
+NAT35_ACIDS = {"sulfuric acid (2nd step)": 0.0292643, "boric acid": 0.0004303, "hydrofluoric acid": 0.0000708}
 
 # Rough thermal constants (approximate, from memory)
 H_NEUT_kJ = -55.8          # H+ + OH- -> H2O, kJ per mol
@@ -112,8 +116,9 @@ class Beaker:
     def seawater_density(self, S):
         return water_density(self.T) + 0.75 * S
 
-    def fill(self, kind, volume_mL=1000.0, salinity=0.0, T_C=None):
-        """kind 'DI' or 'seawater-proportion'. Salinity 0-40 (practical, PSS-78)."""
+    def fill(self, kind, volume_mL=1000.0, salinity=0.0, T_C=None, co2_ppm=None):
+        """kind 'DI', 'seawater' (artificial, six major ions) or 'natural' (eleven ions, carbon set by air at co2_ppm).
+        Salinity 0-40 (practical, PSS-78)."""
         if volume_mL <= 0 or volume_mL > FILL_LIMIT_mL:
             raise ValueError(f"Starting volume must be between 0 and {FILL_LIMIT_mL:g} mL.")
         if not 0 <= salinity <= 40:
@@ -133,11 +138,15 @@ class Beaker:
         w_kg = self.water_g / 1000.0
         if S > 0:
             f = (S / 35.0) * 0.965 / (1 - S / 1000.0)
-            for ion, m in SW35.items():
+            natural = kind == "natural"
+            for ion, m in (NAT35 if natural else SW35).items():
                 self.ions[ion] = m * f * w_kg
-            self.acids[SW_SALT] = SW35_SULFATE * f * w_kg
+            for name, m in (NAT35_ACIDS if natural else {SW_SALT: SW35_SULFATE}).items():
+                self.acids[name] = m * f * w_kg
         self.fill_info = {"kind": kind, "S": S, "volume_mL": volume_mL}
-        self.log = [f"Filled {volume_mL:g} mL {'deionized water' if S == 0 else f'seawater-proportion solution, S = {S:g}'}"]
+        if S > 0 and kind == "natural":
+            self._equilibrate(air_co2.AIR_PPM if co2_ppm is None else float(co2_ppm), S, w_kg)
+        self.log = [f"Filled {volume_mL:g} mL {'deionized water' if S == 0 else f'natural seawater, S = {S:g}, in equilibrium with air at {self.fill_info["co2"]["ppm"]:g} ppm CO2' if kind == 'natural' else f'artificial seawater (major salts only), S = {S:g}'}"]
         self.kappa_factor = 1.0
         if S > 0:
             kappa_pss = pss78.conductivity(S, self.T)
@@ -146,6 +155,22 @@ class Beaker:
                 self.kappa_factor = kappa_pss / model
         self._history = self._history[-30:]
         return self
+
+    def _equilibrate(self, ppm, S, w_kg):
+        """Set total carbon so that dissolved CO2 matches the air. Alkalinity is fixed by the other ions."""
+        if not 1 <= ppm <= 100000:
+            raise ValueError("CO2 in the air must be between 1 and 100,000 ppm.")
+        c = air_co2.dissolved(ppm, self.T, S)
+        ch = lambda i: self.store.ion(i)["charge"]
+        alk = (sum(n * ch(i) for i, n in self.ions.items()) - 2 * self.acids[SW_SALT] - self.acids["hydrofluoric acid"]) / w_kg
+
+        def miss(total):
+            self.acids[CARB] = total * w_kg
+            return self._pick(w_kg)[0]["molality"]["H2CO3"] / c["m"] - 1
+
+        total = brentq(miss, 0.05 * alk + 1e-9, 1.5 * alk + 3 * c["m"], xtol=1e-12, rtol=1e-10)
+        self.acids[CARB] = total * w_kg
+        self.fill_info["co2"] = {**c, "alk": alk, "total": total}
 
     def _apply(self, compound, mol, solute_g, water_g, label, kind, amount, calc_str):
         c = self.store.get(compound)
@@ -289,7 +314,7 @@ class Beaker:
         """Rebuild a saved recipe in a fresh beaker. solutions: the SolutionStore (a recipe may use other saved solutions)."""
         fi = sol["fill"]
         self.reset()
-        self.fill(fi["kind"], fi["volume_mL"], fi["S"], T_C=sol["T0"])
+        self.fill(fi["kind"], fi["volume_mL"], fi["S"], T_C=sol["T0"], co2_ppm=(fi.get("co2") or {}).get("ppm"))
         for op in sol["recipe"]:
             if op["mode"] == "mass":
                 self.add(op["compound"], op["amount"])
@@ -550,7 +575,7 @@ class Beaker:
                 mass_i = float("nan")
             rows.append({"species": i, "charge": res["charges"].get(i, 0), "mol/L": c_i, "mol/kg water": v,
                          "mass conc. (mg/L)": mass_i * 1000.0, "activity coeff.": res["gamma"].get(i, 1.0)})
-        out = {"pH": res["pH"], "pH_total": res["pH_total"], "I": I, "I_molar": I * w_kg / (vol / 1000.0), "kappa_mScm": kappa, "kappa_raw": kappa_raw,
+        out = {"pH": res["pH"], "pH_total": res["pH_total"] - math.log10(1 - self.mass_fraction_dissolved()) if res["pH_total"] is not None else None, "I": I, "I_molar": I * w_kg / (vol / 1000.0), "kappa_mScm": kappa, "kappa_raw": kappa_raw,
                "volume_mL": vol, "density": dens, "model": res["model"], "confidence": conf, "conf_note": conf_note,
                "species": rows, "gap": gap, "gap_pairs": gap_pairs, "lone": self._lone_acids(res) if res["model"] == "Pitzer" else [], "why": why, "auto": self.model_choice == "auto", "trace": list(res["trace"]),
                "T": self.T,

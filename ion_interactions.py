@@ -13,6 +13,10 @@ ions as one consistent set, Pitzer and Mayorga (1973) for other salts. Pairs lef
 """
 
 PITZER_CA = {
+    'Sr+2|Cl-': (0.28575, 1.66725, 0.0, -0.0013046, 'PitzerMayorga1973'),
+    'Sr+2|Br-': (0.331125, 1.7115, 0.0, 0.0012251, 'PitzerMayorga1973'),
+    'Sr+2|SO4-2': (0.2, 3.1973, -54.24, 0.0, 'MilleroPierrot1998'),     # taken equal to calcium by that paper
+    'Sr+2|HCO3-': (0.4, 2.977, 0.0, 0.0, 'MilleroPierrot1998'),          # same
     'Ca+2|Br-': (0.3816, 1.61325, 0.0, -0.002571, 'PitzerMayorga1973'),
     'Ca+2|Cl-': (0.3159, 1.614, 0.0, -0.000339, 'HMW1984'),
     'Ca+2|ClO4-': (0.451125, 1.7565, 0.0, -0.005001, 'PitzerMayorga1973'),
@@ -87,6 +91,7 @@ PITZER_CA = {
 }
 
 PITZER_THETA = {
+    'H+|Sr+2': (-0.02, 'PitzerKim1974'),
     'Br-|OH-': (-0.065, 'PitzerKim1974'),
     'CH3COO-|Cl-': (-0.017, 'MilleroPierrot1998'),
     'CO3-2|Cl-': (-0.02, 'HMW1984'),
@@ -122,6 +127,7 @@ PITZER_THETA = {
 }
 
 PITZER_PSI = {
+    'Cl-|H+|Sr+2': (0.018, 'PitzerKim1974'),
     'Br-|H+|K+': (-0.021, 'PitzerKim1974'),
     'Br-|H+|Mg+2': (-0.005, 'MilleroPierrot1998'),
     'Br-|H+|Na+': (-0.012, 'PitzerKim1974'),
@@ -299,5 +305,5 @@ SIT_EPS = {
 
 SIT_LIKE = {
     "NH4+": "K+", "TrisH+": "NH4+", "HCOO-": "CH3COO-", "HTart-": "H2Cit-", "HPhth-": "H2Cit-", "HAsc-": "H2Cit-", "SbOTart-": "H2Cit-",
-    "Tart-2": "Ox-2", "Phth-2": "Ox-2", "Asc-2": "Ox-2", "MoO4-2": "SO4-2", "HMoO4-": "HSO4-",
+    "Tart-2": "Ox-2", "Phth-2": "Ox-2", "Asc-2": "Ox-2", "MoO4-2": "SO4-2", "HMoO4-": "HSO4-", "Sr+2": "Ca+2",
 }

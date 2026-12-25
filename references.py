@@ -192,6 +192,19 @@ REFERENCES = {
              "this app's own approximation, not a published model.",
         doi="", status="implemented",
         used_for="Solution conductivity; typical error several percent at low I, larger at high I or for acids."),
+    "Millero2008": dict(
+        cite="Millero, F.J., Feistel, R., Wright, D.G. and McDougall, T.J. (2008) The composition of Standard Seawater and the definition of the "
+             "Reference-Composition Salinity Scale. Deep-Sea Res. I 55(1), 50-72. Values read from Pytzer 0.6.0.",
+        doi="10.1016/j.dsr.2007.10.001", status="implemented", used_for="Composition of natural seawater."),
+    "Weiss1974": dict(
+        cite="Weiss, R.F. (1974) Carbon dioxide in water and seawater: the solubility of a non-ideal gas. Mar. Chem. 2, 203-215.",
+        doi="10.1016/0304-4203(74)90015-2", status="implemented", used_for="CO2 solubility and fugacity."),
+    "WeissPrice1980": dict(
+        cite="Weiss, R.F. and Price, B.A. (1980) Nitrous oxide solubility in water and seawater. Mar. Chem. 8, 347-359. Equation read from later software that cites it.",
+        doi="", status="implemented", used_for="Water vapour pressure above seawater."),
+    "NOAACO2": dict(
+        cite="NOAA Global Monitoring Laboratory. Trends in atmospheric carbon dioxide: global monthly mean, 425.14 ppm for September 2026. gml.noaa.gov/ccgg/trends/global.html",
+        doi="", status="implemented", used_for="Default CO2 content of the air."),
 }
 
 
@@ -261,7 +274,15 @@ def used(res, beaker, cores):
     add("UNESCO1983", "density of pure water")
     f = res.get("fill")
     if f and f["S"] > 0:
-        add("WatersMillero2013", "seawater composition")
+        if f.get("co2"):
+            import air_co2
+            add("Millero2008", "seawater composition")
+            add("Weiss1974", "CO2 solubility and fugacity")
+            add("WeissPrice1980", "water vapor pressure above seawater")
+            if f["co2"]["ppm"] == air_co2.AIR_PPM:
+                add("NOAACO2", "CO2 content of the air")
+        else:
+            add("WatersMillero2013", "seawater composition")
         add("PSS78", "salinity and conductivity of the starting fill")
         if f["S"] < 2:
             add("Hill1986", "salinity below 2")

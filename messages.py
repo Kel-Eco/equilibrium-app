@@ -51,10 +51,18 @@ def build(res, beaker):
     if model != "Davies" and abs(T - 25) > 10:
         add("model_T", "info", "Interaction constants are for 25 \u00b0C",
             f"The solution is at {T:.1f} \u00b0C. The long-range part of the model is adjusted for temperature, but the constants for individual ions are not.", "gamma")
-    if seawater:
+    co2 = (res.get("fill") or {}).get("co2")
+    if co2:
+        add("sw_air", "info", "The air set the CO\u2082 in this seawater",
+            f"The fill was in equilibrium with air at {co2['ppm']:g} ppm CO\u2082 and {co2['T']:.1f} \u00b0C, with an alkalinity of "
+            f"{co2['alk'] * (1 - co2['S'] / 1000) * 1000:.2f} mmol per kg of seawater. "
+            + ("Nothing has been exchanged with the air since then. A real open beaker would slowly gain or lose CO\u2082 after an addition. " if res["adds"] else "After an addition, no CO\u2082 moves in or out. ")
+            + "Minor pairs such as MgF\u207a, which holds about a third of the fluoride in real seawater, are left out.", "air_co2")
+    if seawater and not co2:
         add("sw_alk", "warning", "This seawater has no alkalinity",
-            "The fill contains the major sea salts but no carbonate or borate, so it starts near pH 7 instead of about 8. Add sodium bicarbonate "
-            "to represent alkalinity.", "charge_balance")
+            "The fill contains the major sea salts but no carbonate or borate, so it starts near pH 7 instead of about 8. Choose Natural seawater "
+            "for a realistic pH.", "charge_balance")
+    if seawater:
         if res["adds"]:
             add("sw_kappa", "info", "Conductivity is scaled to the seawater standard",
                 f"The starting fill was matched to the PSS-78 salinity scale with a factor of {res['kappa_factor']:.3f}. The same factor is applied after "

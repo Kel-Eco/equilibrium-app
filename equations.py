@@ -286,6 +286,18 @@ def build_tree(res):
             ["Mg²⁺ + CO₃²⁻ ⇌ MgCO₃(aq),   K = a_MgCO3 / (a_Mg a_CO3)   (same for Ca)"],
             [("K", "formation constant at the beaker temperature", "—"), ("a", "activity", "—")], needs=["gamma", "totals"])
         N["mass_action"]["needs"].append("ion_pair")
+    if (res.get("fill") or {}).get("co2"):
+        N["air_co2"] = _N(
+            "Carbon dioxide from the air",
+            "The starting seawater was left to equilibrate with air at the starting temperature. That fixes its dissolved CO₂, and the alkalinity "
+            "then fixes the total carbon and the pH.",
+            ["p_CO2 = x (1 − p_H2O)", "f_CO2 = p_CO2 exp[(B + 2δ) / RT]", "m_CO2 = K₀(T, S) f_CO2 / (1 − S/1000)",
+             "alkalinity = m_Na + m_K + 2 (m_Mg + m_Ca + m_Sr) − m_Cl − m_Br − 2 m_SO4 − m_F"],
+            [("x", "CO₂ in dry air", "mole fraction"), ("p_H2O", "water vapor pressure above seawater", "atm"), ("p_CO2, f_CO2", "partial pressure and fugacity of CO₂", "atm"),
+             ("B, δ", "virial coefficients of CO₂ and of CO₂ in air", "cm³/mol"), ("K₀", "CO₂ solubility at the starting temperature and salinity", "mol/(kg atm)"),
+             ("m_CO2", "dissolved CO₂, shown as H2CO3", "mol/kg water"), ("total ions", "used in the alkalinity (free plus bound)", "mol/kg water")],
+            needs=[], note="Applied once, when the beaker is filled. No CO₂ is exchanged with the air after that.")
+        N["totals"]["needs"] = list(N["totals"]["needs"]) + ["air_co2"]
     N["charge_balance"] = _N(
         "Charge balance",
         "The solution is electrically neutral. This single condition determines the free H⁺ (hence pH).",
@@ -306,8 +318,9 @@ def build_tree(res):
             "pH (total scale)",
             "Counts H⁺ bound as HSO₄⁻ as well, the convention used in seawater work. It uses concentrations only (no activity "
             "coefficient), so it also differs from the activity pH by log γ_H.",
-            ["pH_T = −log₁₀ (m_H + m_HSO4)"],
-            [("pH_T", "pH on the total scale", "—"), ("m_H", "free H⁺ molality", "mol/kg"), ("m_HSO4", "bisulfate molality", "mol/kg")],
+            ["pH_T = −log₁₀ [(m_H + m_HSO4) (1 − w)]"],
+            [("pH_T", "pH on the total scale", "—"), ("m_H", "free H⁺ molality", "mol/kg"), ("m_HSO4", "bisulfate molality", "mol/kg"),
+             ("w", "mass fraction of dissolved solids; converts per kg of water to per kg of solution", "—")],
             needs=["charge_balance"])
         roots.append("pH_total")
 
@@ -417,6 +430,12 @@ def _worked(N, res, pitzer):
                          f"{c['kappa0'] * c['r_I'] * c['tfac']:.4g}" + (f" × {c['kf']:.4f} (f_cal) = {c['kappa']:.4g}" if c['kf'] != 1 else "")
                          + " mS/cm"]
     f = res.get("fill")
+    if "air_co2" in N:
+        q = f["co2"]
+        W["air_co2"] = [f"p_H2O({q['T']:.2f} °C, S = {q['S']:g}) = {q['p_water']:.5f} atm",
+                        f"p_CO2 = {q['ppm']:g}×10⁻⁶ × (1 − {q['p_water']:.5f}) = {q['p'] * 1e6:.2f}×10⁻⁶ atm;   f_CO2 = {q['f'] * 1e6:.2f}×10⁻⁶ atm",
+                        f"m_CO2 = {q['K0']:.5f} × {q['f'] * 1e6:.2f}×10⁻⁶ / (1 − {q['S']:g}/1000) = {q['m'] * 1e6:.2f}×10⁻⁶ mol/kg",
+                        f"alkalinity = {q['alk'] * 1e3:.4f}×10⁻³ mol/kg water  →  total carbon = {q['total'] * 1e3:.4f}×10⁻³ mol/kg water"]
     if "pss78" in N and f:
         import pss78
         kp = pss78.conductivity(f["S"], c["T0"])
@@ -488,7 +507,7 @@ def _worked(N, res, pitzer):
     W["pH"] = [f"a_H = {m['H+']:.4g} × {gam['H+']:.4f} = {aH:.4g}", f"pH = −log₁₀({aH:.4g}) = {-math.log10(aH):.4f}"]
     if "pH_total" in N:
         mHS = m.get("HSO4-", 0)
-        W["pH_total"] = [f"pH_T = −log₁₀({m['H+']:.4g} + {mHS:.4g}) = {-math.log10(m['H+'] + mHS):.4f}"]
+        W["pH_total"] = [f"pH_T = −log₁₀[({m['H+']:.4g} + {mHS:.4g}) × (1 − {c['frac']:.4f})] = {-math.log10((m['H+'] + mHS) * (1 - c['frac'])):.4f}"]
 
     if adds:
         W["cp"] = [f"c_p = 4.18 − 5.4 × {c['frac']:.4f} = {c['cp']:.4f} J/g/K"]
@@ -586,6 +605,11 @@ def to_text(N, roots):
     return "\n".join(out)
 
 
+def show_id(i):
+    """Species name as shown in tables."""
+    return {"H2BO3-": "B(OH)4-", "H3BO3": "B(OH)3"}.get(i, i)
+
+
 def report_text(res, beaker, refs_dict):
     from datetime import datetime
     N, roots = build_tree(res)
@@ -593,7 +617,7 @@ def report_text(res, beaker, refs_dict):
          "CONDITIONS", f"  Temperature: {res['T']:.2f} C (started at {res['T0']:.2f} C; approximate adiabatic estimate)", f"  Volume: {res['volume_mL']:.1f} mL (beaker {1500} mL)"]
     f = res.get("fill")
     if f:
-        L.append(f"  Starting fill: {f['volume_mL']:g} mL, " + ("deionized water" if f["S"] == 0 else f"seawater-proportion, S = {f['S']:g}"))
+        L.append(f"  Starting fill: {f['volume_mL']:g} mL, " + ("deionized water" if f["S"] == 0 else (f"natural seawater, S = {f['S']:g}, in equilibrium with air at {f['co2']['ppm']:g} ppm CO2" if f.get("co2") else f"artificial seawater (major salts only), S = {f['S']:g}")))
     L += ["", "ADDITIONS (in order)"] + [f"  {i+1}. {x}" for i, x in enumerate(beaker.log)]
     L += ["", "RESULTS", f"  pH (-log a_H): {res['pH']:.3f}"]
     if res.get("pH_total") is not None:
@@ -602,7 +626,7 @@ def report_text(res, beaker, refs_dict):
           f"  Activity model: {res['model']}   Confidence: {res['confidence']} {res['conf_note']}", "",
           "SPECIES", f"  {'species':10s} {'charge':>6s} {'mol/L':>12s} {'mol/kg water':>14s} {'mg/L':>13s} {'gamma':>8s}"]
     for r in res["species"]:
-        L.append(f"  {r['species']:10s} {r['charge']:6d} {r['mol/L']:12.4e} {r['mol/kg water']:14.4e} {r['mass conc. (mg/L)']:13.4e} {r['activity coeff.']:8.3f}")
+        L.append(f"  {show_id(r['species']):10s} {r['charge']:6d} {r['mol/L']:12.4e} {r['mol/kg water']:14.4e} {r['mass conc. (mg/L)']:13.4e} {r['activity coeff.']:8.3f}")
     if res["warnings"]:
         L += ["", "WARNINGS"] + [f"  - {w}" for w in res["warnings"]]
     L += ["", "EQUATIONS (simplest first; indented equations feed the one above)", "", to_text(N, roots), "REFERENCES (sources used for this result)"]

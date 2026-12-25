@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA_VERSION = 1
 
 ATOMIC = {"H": 1.008, "C": 12.011, "N": 14.007, "O": 15.999, "Na": 22.990, "Mg": 24.305,
-          "P": 30.974, "S": 32.06, "Cl": 35.45, "K": 39.098, "Ca": 40.078,
+          "P": 30.974, "S": 32.06, "Cl": 35.45, "K": 39.098, "Ca": 40.078, "Sr": 87.62,
           "Mo": 95.95, "Sb": 121.76, "Li": 6.94, "B": 10.81, "F": 18.998, "Br": 79.904, "I": 126.904}
 WATER_M = 2 * ATOMIC["H"] + ATOMIC["O"]
 
@@ -97,6 +97,8 @@ def formula_masses(formula):
 
 def species_mass(ion_id):
     """Molar mass (g/mol) of an ion or neutral species id such as 'Na+', 'SO4-2', 'H3Cit'."""
+    if ion_id == "H2BO3-":
+        ion_id = "BO4H4-"                 # the tetrahydroxy ion, B(OH)4-: H2BO3- plus one water
     f = re.sub(r"[+-]\d*$", "", ion_id)
     for a, b in (("TrisH", "C4H12NO3"), ("Tris", "C4H11NO3"), ("Cit", "C6H5O7"), ("Ox", "C2O4"),
                  ("Tart", "C4H4O6"), ("Asc", "C6H6O6"), ("Phth", "C8H4O4")):

@@ -11,6 +11,7 @@ from datetime import datetime
 import time
 from ui_svg import D as ANIM_SECONDS
 from references import REFERENCES, used
+import air_co2
 import pss78
 import datadir
 import math
@@ -142,9 +143,10 @@ def main():
         st.header("1. Fill the beaker")
         T = st.number_input("Starting temperature (°C)", 0.0, 50.0, float(b.T0), 0.5, disabled=b.has_additions,
                             help="Everything you add starts at this temperature. It is locked once additions begin; use Reset to change it.")
-        kind = st.radio("Starting solution", ["Deionized water", "Seawater-proportion solution"])
+        kind = st.radio("Starting solution", ["Deionized water", "Natural seawater", "Artificial seawater (major salts only)"],
+                        help="Natural seawater has all 11 major ions and starts in equilibrium with the air. The artificial version has only Na, K, Mg, Ca, Cl and SO\u2084.")
         vol = st.number_input("Volume (mL)", 10.0, FILL_LIMIT_mL, 1000.0, 10.0)
-        S = 0.0
+        S, ppm = 0.0, None
         if kind != "Deionized water":
             mode = st.radio("Set by", ["Salinity", "Conductivity"], horizontal=True)
             if mode == "Salinity":
@@ -154,10 +156,13 @@ def main():
                               float(round(pss78.conductivity(40.0, T), 2)), float(round(pss78.conductivity(35.0, T), 2)), 0.05)
                 S = pss78.salinity(c, T) if c > 0 else 0.0
                 S = min(max(S, 0.0), 40.0)
+            if kind == "Natural seawater":
+                ppm = st.number_input("CO\u2082 in the air (ppm)", 100.0, 10000.0, air_co2.AIR_PPM, 5.0,
+                                      help="Outdoor air averaged about 425 ppm in 2026. Indoor air is often higher, which lowers the pH.")
             st.write(f"Salinity {S:.2f}  →  {pss78.conductivity(S, T):.3f} mS/cm (PSS-78)")
         if st.button("Fill beaker", type="primary", width='stretch'):
             try:
-                b.fill("DI" if kind == "Deionized water" else "seawater", vol, S, T_C=T)
+                b.fill({"Deionized water": "DI", "Natural seawater": "natural"}.get(kind, "seawater"), vol, S, T_C=T, co2_ppm=ppm)
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -304,7 +309,7 @@ def main():
         st.markdown("\n".join(l for l in svg.splitlines() if l.strip()), unsafe_allow_html=True)   # a blank line would end the HTML block
     with right:
         if b.water_g <= 0:
-            st.info("The beaker is empty. Use step 1 in the sidebar to fill it with deionized water or a seawater-proportion solution; the results appear here once there is a solution.")
+            st.info("The beaker is empty. Use step 1 in the sidebar to fill it with deionized water or seawater; the results appear here once there is a solution.")
         if r:
             if delay:
                 st.info("Adding and mixing\u2026 the results update when the addition is finished.")
@@ -326,7 +331,10 @@ def main():
                 if col.button("\u0192 equation", key=f"eqb_{key}", help="Show the equation behind this value"):
                     st.session_state.eq_focus, st.session_state.eq_from = METRIC_NODE[key], "value"
             extra = [f"Ionic strength per litre of solution: {r['I_molar']:.4g} mol/L."]
-            extra += [f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}."] if r.get("pH_total") is not None else []
+            if r.get("pH_total") is not None:
+                ocean = (r.get("fill") or {}).get("S", 0) > 0
+                extra.insert(0, f"**Seawater pH (total scale): {r['pH_total']:.2f}.** Oceanographers report this one; the large number above is \u2212log of the H\u207a activity." if ocean
+                             else f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}.")
             if extra:
                 st.caption(" ".join(extra))
             st.segmented_control("Activity model", ["Automatic", "Pitzer", "SIT", "Davies"], default="Automatic", key="model_sel", help=MODEL_HELP)
@@ -346,7 +354,7 @@ def main():
             focus_slot = st.container()
             st.subheader("Species")
             st.caption("Click a value to see its equation. Mass concentration is for the whole ion: phosphate is as PO\u2084, not as P.")
-            df = pd.DataFrame(r["species"])
+            df = pd.DataFrame(r["species"]).assign(species=[equations.show_id(x["species"]) for x in r["species"]])
             ev = st.dataframe(df.style.format({"mol/L": "{:.4g}", "mol/kg water": "{:.4g}", "mass conc. (mg/L)": fmt_mg, "activity coeff.": "{:.3f}"}),
                               hide_index=True, width='stretch', on_select="rerun", selection_mode="single-cell", key="species_tbl")
             try:
@@ -357,7 +365,7 @@ def main():
             if cell != st.session_state.get("last_cell"):
                 st.session_state.last_cell = cell
                 if cell is not None and cell[0] < len(df):
-                    node = node_for_cell(df.iloc[cell[0]]["species"], cell[1], N)
+                    node = node_for_cell(r["species"][cell[0]]["species"], cell[1], N)
                     if node:
                         st.session_state.eq_focus, st.session_state.eq_from = node, "value"
         with left:
@@ -418,12 +426,12 @@ def main():
                 with st.expander("Copy results (text) and species table (CSV)"):
                     st.caption("Use the copy icon at the top right of each box.")
                     st.code(equations.report_text(r, b, REFERENCES), language=None)
-                    st.code(pd.DataFrame(r["species"]).to_csv(index=False), language=None)
+                    st.code(df.to_csv(index=False), language=None)
             else:
                 d1, d2 = st.columns(2)
                 d1.download_button("Download results (.txt)", equations.report_text(r, b, REFERENCES),
                                    file_name=f"equilibrium_results_{stamp}.txt", mime="text/plain", width="stretch")
-                d2.download_button("Download species table (.csv)", pd.DataFrame(r["species"]).to_csv(index=False),
+                d2.download_button("Download species table (.csv)", df.to_csv(index=False),
                                    file_name=f"equilibrium_species_{stamp}.csv", mime="text/csv", width="stretch")
         with st.expander("What has been added"):
             for line in (st.session_state.get("prev_log", b.log) if delay else b.log):

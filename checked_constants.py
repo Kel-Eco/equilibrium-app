@@ -6,7 +6,7 @@ apply(locker, store) runs at every start, after extra_chemicals.install(). For t
 "Checked" means the number was read from the source named and agrees with it (conductivities: within 4 %). It does not mean
 the constant was measured or critically evaluated here. Anything without a "ref" is still a value entered from memory.
 """
-NIST, CRC, AQ, CREA, PARK, WEARE = "Goldberg2002", "CRC84pKa", "VanysekPhreeqc", "MoSpeciation", "Parker1965", "HMW1984"
+NIST, CRC, AQ, CREA, PARK = "Goldberg2002", "CRC84pKa", "VanysekPhreeqc", "MoSpeciation", "Parker1965"
 
 # acid system: [(pKa at 25 C, source, dH kJ/mol, source), ...] one tuple per proton
 ACIDS = {
@@ -42,11 +42,6 @@ HEATS = {"formic acid": -0.86, "acetic acid (glacial)": -1.51, "ammonium chlorid
          "potassium chloride": 17.22, "potassium bromide": 19.87, "potassium iodide": 20.33, "potassium nitrate": 34.89,
          "potassium acetate": -15.33}
 
-BINARY = ["Na+|Cl-", "Na+|HSO4-", "Na+|OH-"]
-THETA = ["Cl-|HSO4-", "Cl-|OH-", "Cl-|SO4-2", "H+|Na+", "OH-|SO4-2"]
-PSI = [("H+", "Na+", "Cl-", -0.004), ("H+", "Na+", "HSO4-", -0.0129), ("HSO4-", "SO4-2", "Na+", -0.0094), ("HSO4-", "Cl-", "H+", 0.013),
-       ("HSO4-", "Cl-", "Na+", -0.006), ("SO4-2", "Cl-", "Na+", 0.0014), ("SO4-2", "OH-", "Na+", -0.009), ("Cl-", "OH-", "Na+", -0.006)]
-
 
 def apply(locker, store):
     """Update the built-in records. Returns True if anything changed (then both files are saved once)."""
@@ -80,18 +75,6 @@ def apply(locker, store):
         if n in store.data["compounds"]:
             r = store.data["compounds"][n]
             put(r, "dH_soln_kJ", dh); put(r, "dH_ref", PARK)
-    key = lambda *ids: "|".join(sorted(ids))
-    for k in BINARY:
-        r = locker.data["binary"].get(k)
-        if r:
-            put(r, "verified", True); put(r, "ref", WEARE); put(r, "source", WEARE)
-    for a, b, c, v in PSI:
-        r = locker.data["psi"].setdefault(key(a, b, c), {"added": "seed", "note": ""})
-        put(r, "psi", v); put(r, "verified", True); put(r, "ref", WEARE); put(r, "source", WEARE)
-    for k in THETA:
-        r = locker.data["theta"].get(k)
-        if r:
-            put(r, "verified", True); put(r, "ref", WEARE); put(r, "source", WEARE)
     if changed:
         locker.save(); store.save()
     return changed
@@ -114,10 +97,16 @@ def table(locker, store):
     for n, c in sorted(store.data["compounds"].items()):
         if c.get("dH_soln_kJ") is not None:
             add("heat of solution", n, c["dH_soln_kJ"], "kJ/mol", c.get("dH_ref"))
-    for t, fields in (("binary", ("beta0", "beta1", "Cphi")), ("theta", ("theta",)), ("psi", ("psi",))):
-        for k, r in sorted(locker.data[t].items()):
-            for f in fields:
-                add("Pitzer", f"{k}: {f}", r[f], "", r.get("ref"))
+    import ion_interactions as D
+    pair = lambda k: k.replace("|", " with ", 1).replace("|", " and ")
+    for k, (b0, b1, b2, cf, ref) in sorted(D.PITZER_CA.items()):
+        rows.append({"type": "Pitzer", "constant": pair(k), "value": f"\u03b2\u2080 {b0:g}, \u03b2\u2081 {b1:g}" + (f", \u03b2\u2082 {b2:g}" if b2 else "") + f", C\u03c6 {cf:g}",
+                     "unit": "", "checked": "yes", "source": ref})
+    for t, sym in ((D.PITZER_THETA, "\u03b8"), (D.PITZER_PSI, "\u03c8"), (D.PITZER_LAMBDA, "\u03bb")):
+        for k, (v, ref) in sorted(t.items()):
+            add("Pitzer", f"{sym}: {pair(k)}", v, "", ref)
+    for k, (v, ref) in sorted(D.SIT_EPS.items()):
+        add("SIT", f"\u03b5: {pair(k)}", v, "kg/mol", ref)
     return rows
 
 
@@ -142,10 +131,6 @@ def unchecked_in(res, beaker):
         r = store.data["ions"].get(i)
         if r and r["lambda0"] and not r.get("ref") and r["lambda0"] * m / tot_k > 0.01:
             out.append((f"conductivity of {i} ({r['lambda0']:g} S cm\u00b2/mol)", "lambda0"))
-    if res["model"] == "Pitzer":
-        for k, r in L.data["binary"].items():
-            if not r.get("ref") and all(sp.get(x, 0) > 1e-4 for x in k.split("|")):
-                out.append((f"Pitzer interaction values for {k.replace('|', ' and ')}", "binary"))
     for n in dict.fromkeys(a["compound"] for a in res.get("adds", [])):
         c = store.data["compounds"].get(n)
         big = sum(abs((a["dH"] or 0) * a["mol"]) for a in res["adds"] if a["compound"] == n) > 0.4 * res["water_kg"] * 1   # about 0.1 K

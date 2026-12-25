@@ -30,7 +30,7 @@ REFERENCES = {
         cite="Pitzer, K.S. and Mayorga, G. (1973) Thermodynamics of electrolytes. II. Activity and osmotic "
              "coefficients for strong electrolytes with one or both ions univalent. J. Phys. Chem. 77, 2300-2308.",
         doi="", status="implemented",
-        used_for="Binary parameters for simple 1:1, 2:1 and 1:2 electrolytes (starter set in locker.py)."),
+        used_for="Binary parameters for simple 1:1, 2:1 and 1:2 electrolytes ."),
     "PitzerRoySilvester1977": dict(
         cite="Pitzer, K.S., Roy, R.N. and Silvester, L.F. (1977) Thermodynamics of electrolytes. 7. Sulfuric "
              "acid. J. Am. Chem. Soc. 99(15), 4930-4936.",
@@ -121,12 +121,52 @@ REFERENCES = {
         doi="10.6028/NBS.NSRDS.2", status="implemented", used_for="Heats of solution at infinite dilution for simple 1:1 salts, bases and acids."),
     "HMW1984": dict(
         cite="Harvie, C.E., Moller, N. and Weare, J.H. (1984) The prediction of mineral solubilities in natural waters. Geochim. Cosmochim. "
-             "Acta 48, 723-751. Values read from the University of East Anglia AIM parameter list and USGS PHREEQC documentation.",
+             "Acta 48, 723-751. Values read from Pytzer 0.6.0.",
         doi="", status="implemented", used_for="Pitzer values for Na-Cl, Na-HSO4 and Na-OH, and the mixing terms theta and psi."),
+    "PitzerKim1974": dict(
+        cite="Pitzer, K.S. and Kim, J.J. (1974) Thermodynamics of electrolytes. IV. Activity and osmotic coefficients for mixed electrolytes. J. Am. Chem. Soc. 96, 5701-5707. Values read from the Pytzer 0.6.0 source code; the paper itself was not read.",
+        doi="", status="implemented", used_for="Pitzer mixing terms for simple salt mixtures."),
+    "PitzerSilvester1976": dict(
+        cite="Pitzer, K.S. and Silvester, L.F. (1976) Thermodynamics of electrolytes. VI. Weak electrolytes including H3PO4. J. Solution Chem. 5, 269-278. Values read from the Pytzer 0.6.0 source code; the paper itself was not read.",
+        doi="", status="implemented", used_for="Pitzer terms for undissociated phosphoric acid."),
+    "Hershey1989": dict(
+        cite="Hershey, J.P., Fernandez, M. and Millero, F.J. (1989) The dissociation of phosphoric acid in NaCl and NaMgCl solutions at 25 C. J. Solution Chem. 18, 875-891. Values read from the Pytzer 0.6.0 source code; the paper itself was not read.",
+        doi="", status="implemented", used_for="Pitzer mixing terms of chloride with phosphate ions."),
+    "Simonson1987": dict(
+        cite="Simonson, J.M., Roy, R.N., Roy, L.N. and Johnson, D.A. (1987) The thermodynamics of aqueous borate solutions I. J. Solution Chem. 16, 791-803. Values read from the Pytzer 0.6.0 source code; the paper itself was not read.",
+        doi="", status="implemented", used_for="Pitzer values for sodium and potassium borate."),
+    "Simonson1988": dict(
+        cite="Simonson, J.M., Roy, R.N., Mrad, D., Lord, P., Roy, L.N. and Johnson, D.A. (1988) The thermodynamics of aqueous borate solutions II. J. Solution Chem. 17, 435-446. Values read from the Pytzer 0.6.0 source code; the paper itself was not read.",
+        doi="", status="implemented", used_for="Pitzer values for calcium and magnesium borate."),
+    "FelmyWeare1986": dict(
+        cite="Felmy, A.R. and Weare, J.H. (1986) The prediction of borate mineral equilibria in natural waters. Geochim. Cosmochim. Acta 50, 2771-2783. Values read from the Pytzer 0.6.0 source code; the paper itself was not read.",
+        doi="", status="implemented", used_for="Pitzer terms for boric acid and borate mixtures."),
+    "CleggBrimblecombe1989": dict(
+        cite="Clegg, S.L. and Brimblecombe, P. (1989) Solubility of ammonia in pure aqueous and multicomponent solutions. J. Phys. Chem. 93, 7237-7248. Values read from the Pytzer 0.6.0 source code; the paper itself was not read.",
+        doi="", status="implemented", used_for="Pitzer terms for dissolved ammonia."),
+    "MilleroPierrot1998": dict(
+        cite="Millero, F.J. and Pierrot, D. (1998) A chemical equilibrium model for natural waters. Aquat. Geochem. 4, 153-199. Values read from the Pytzer 0.6.0 source code; the paper itself was not read.",
+        doi="10.1023/A:1009656023546", status="implemented", used_for="Pitzer values for ammonium fluoride and some mixing terms."),
+    "PlummerBusenberg1982": dict(
+        cite="Plummer, L.N. and Busenberg, E. (1982) The solubilities of calcite, aragonite and vaterite in CO2-H2O solutions between 0 and "
+             "90 C, and an evaluation of the aqueous model for the system CaCO3-CO2-H2O. Geochim. Cosmochim. Acta 46, 1011-1040.",
+        doi="10.1016/0016-7037(82)90056-4", status="implemented", used_for="Formation constant of the CaCO3 ion pair."),
+    "NEA2020": dict(
+        cite="OECD Nuclear Energy Agency (2020) Second update on the chemical thermodynamics of U, Np, Pu, Am and Tc, NEA No. 7500, "
+             "Appendix B: ionic strength corrections, Tables B-6 and B-7 (specific ion interaction coefficients).",
+        doi="", status="implemented", used_for="The SIT equation and its ion-interaction coefficients (epsilon)."),
+    "Xiong2006": dict(
+        cite="Xiong, Y. (2006) Estimation of medium effects on equilibrium constants in moderate and high ionic strength solutions at elevated "
+             "temperatures by using specific interaction theory (SIT). Geochem. Trans. 7, 4. (Title from memory.)",
+        doi="10.1186/1467-4866-7-4", status="implemented", used_for="SIT coefficient for calcium with acetate."),
+    "Pytzer": dict(
+        cite="Humphreys, M.P. et al., Pytzer 0.6.0, open-source Pitzer model software (pytzer.readthedocs.io). Its transcription of the "
+             "published constants was used as the source of the numbers; none of its code is used here.",
+        doi="", status="implemented", used_for="Transcribed Pitzer constants."),
     "Davies1962": dict(
         cite="Davies, C.W. (1962) Ion Association. Butterworths, London. (Davies equation; citation from memory.)",
         doi="", status="implemented",
-        used_for="Activity coefficients outside the Pitzer-covered systems: log g = -A z^2 [sqrt(I)/(1+sqrt(I)) - 0.3 I]."),
+        used_for="Activity coefficients in dilute solutions: log g = -A z^2 [sqrt(I)/(1+sqrt(I)) - 0.3 I]."),
     "CRCHandbook": dict(
         cite="CRC Handbook of Chemistry and Physics (any recent edition). Dissociation constants, enthalpies and "
              "limiting ionic conductivities. General source for the starter values that are still marked 'not yet checked'.",
@@ -141,7 +181,7 @@ REFERENCES = {
         cite="Source of the pKw(T) fit used in pitzer.py (4470.99/T - 6.0875 + 0.01706 T) has NOT been confirmed.",
         doi="", status="implemented",
         used_for="Water autoionization constant versus temperature. Check before research use."),
-        "ThermalModel": dict(
+    "ThermalModel": dict(
         cite="Temperature estimate: heats of solution (as supplied, into water), H+ + OH- neutralisation at -55.8 kJ/mol "
              "and a linear solution heat-capacity fit are this app's own approximations. Values were entered from memory "
              "(CRC-type tables) except where Parker 1965 is cited.",
@@ -153,6 +193,85 @@ REFERENCES = {
         doi="", status="implemented",
         used_for="Solution conductivity; typical error several percent at low I, larger at high I or for acids."),
 }
+
+
+def used(res, beaker, cores):
+    """Sources that supplied an equation or a number for this result.
+    cores: solver results from the models on show (one, or several in the side-by-side comparison).
+    Returns ([(key, [what it supplied])], [(name, text)]): publications, then this app's own approximations."""
+    import activity
+    out, methods = {}, []
+
+    def add(key, what):
+        if key in REFERENCES and what not in out.setdefault(key, []):
+            out[key].append(what)
+    L, S = beaker.locker.data, beaker.store.data
+    names = {"H2BO3-": "borate", "SO4-2": "sulfate"}
+    for r in cores:
+        it = activity.interactions(r["model"], r["molality"], r["charges"], r["conj"], beaker._own_pitzer())
+        if r["model"] == "Davies":
+            add("Davies1962", "Davies equation")
+        elif r["model"] == "SIT":
+            add("NEA2020", "SIT equation")
+            for c, a, v, src, kind in it["pairs"]:
+                if src:
+                    add(src, f"SIT constant for {c} with {a}" + (" (borrowed from a similar ion pair)" if kind == "similar" else ""))
+        else:
+            add("Pitzer1991", "Pitzer equations")
+            if it["etheta"]:
+                add("Pitzer1975", "mixing of like-charged ions with different charges")
+            n0 = len(out)
+            for c, a, v, src, kind in it["pairs"]:
+                if src:
+                    add(src, f"Pitzer constants for {c} with {a}")
+            for g in it["theta"] + it["psi"] + it["lambda"]:
+                add(g[-1], "Pitzer mixing term for " + ", ".join(g[:-2]))
+            if it["pairs"]:
+                add("Pytzer", "transcription of the Pitzer constants")
+    sp = {x["species"]: x["mol/kg water"] for x in res["species"]}
+    warm = abs(res["T"] - 25) > 0.05
+    for name, n in beaker.acids.items():
+        if n <= 0:
+            continue
+        a, tot = L["acids"][name], n / res["water_kg"]
+        for k, st in enumerate(a["steps"]):
+            if min(sp.get(a["members"][k]["id"], 0), sp.get(a["members"][k + 1]["id"], 0)) < 1e-6 * tot:
+                continue                                  # this step plays no part here
+            lab = f"{name}" + (f", pKa{k + 1}" if len(a["steps"]) > 1 else ", pKa")
+            if st.get("pKa_ref"):
+                add(st["pKa_ref"], lab)
+            if warm and st.get("dH_ref"):
+                add(st["dH_ref"], f"{lab} at {res['T']:.1f} \u00b0C")
+        for p in a.get("polymers", []):
+            if p.get("ref") and sp.get(p["id"], 0) * p["n"] > 1e-6 * tot:
+                add(p["ref"], f"formation constant of {p['id']}")
+    if sp.get("MgCO3", 0) > 0:
+        add("Plummer1988", "MgCO3 ion pair")
+    if sp.get("CaCO3", 0) > 0:
+        add("PlummerBusenberg1982", "CaCO3 ion pair")
+    k = {i: (S["ions"][i]["lambda0"] or 0) * m for i, m in sp.items() if i in S["ions"]}
+    tk = sum(k.values()) or 1
+    for i, v in sorted(k.items(), key=lambda kv: -kv[1]):
+        if v / tk > 1e-3 and S["ions"][i].get("ref"):
+            add(S["ions"][i]["ref"], f"conductivity of {i}")
+    for n in dict.fromkeys(x["compound"] for x in res["adds"]):
+        c = S["compounds"].get(n, {})
+        if c.get("dH_soln_kJ") is not None and c.get("dH_ref"):
+            add(c["dH_ref"], f"heat of solution of {n}")
+    add("UNESCO1983", "density of pure water")
+    f = res.get("fill")
+    if f and f["S"] > 0:
+        add("WatersMillero2013", "seawater composition")
+        add("PSS78", "salinity and conductivity of the starting fill")
+        if f["S"] < 2:
+            add("Hill1986", "salinity below 2")
+    methods.append(("Conductivity", "Ion conductivities are added up, then corrected with a curve fitted to NaCl and 2 % per \u00b0C. Rough in acids and concentrated solutions."))
+    methods.append(("Solution density", "Pure water plus 0.75 kg/m\u00b3 for each gram of solute per kg of solution, whatever the solute."))
+    if res["adds"]:
+        methods.append(("Temperature", "Heat balance with no heat loss, neutralization at \u221255.8 kJ/mol and an approximate heat capacity."))
+    methods.append(("Water autoionization", "pKw = 4470.99/T \u2212 6.0875 + 0.01706 T. The original source of this fit has not been confirmed."))
+    methods.append(("Debye\u2013H\u00fcckel slope", "A curve through standard values at 0, 25 and 50 \u00b0C."))
+    return [(key, v) for key, v in out.items()], methods
 
 
 def bibliography(statuses=("implemented", "validated", "consulted", "planned")):

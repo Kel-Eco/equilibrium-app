@@ -1,9 +1,10 @@
 """Beaker model: holds the contents, speciates, and reports pH, conductivity and species.
 
-Activity models
-  Pitzer  - only when the contents are limited to Na+, Cl-, H+, OH-, sulfate/bisulfate at 20-30 C
-            (pitzer.solve_sulfate_system). Labelled 'good' for sodium chloride/hydroxide solutions whose values are checked.
-  Davies  - everything else. Concentrations are treated on the molal scale. Labelled by ionic strength.
+Activity models (activity.py), one for the whole solution, chosen afresh for every result from what is in the beaker
+  Davies  - ionic strength below DILUTE_I
+  Pitzer  - when published constants cover at least COVER of the cation-anion interactions
+  SIT     - otherwise
+The visitor can also fix the model (Beaker.model_choice).
 Every result carries the equations used, the references involved, and messages (messages.py) that apply to the mixture.
 """
 import math
@@ -11,12 +12,16 @@ from scipy.optimize import brentq
 
 from locker import Locker
 from compounds import CompoundStore, WATER_M, species_mass
-from pitzer import solve_sulfate_system, pK_vant_hoff, pKw
+from pitzer import pK_vant_hoff, pKw
+import activity
+from activity import debye_A
 import pss78
 
 R_GAS = 8.314462618
 SW_SALT = "sulfuric acid (2nd step)"
 CAPACITY_mL = 1500.0       # beaker size
+DILUTE_I = 0.1             # mol/kg: Davies below this
+COVER = 0.97               # share of interactions that need Pitzer constants before Pitzer is chosen
 FILL_LIMIT_mL = 1000.0     # largest starting fill; leaves headroom for additions and stirring
 
 # Seawater at S = 35 (Waters & Millero reference composition), mol per kg of water
@@ -39,13 +44,16 @@ def water_density(T):
             - 1.120083e-6 * T**4 + 6.536332e-9 * T**5)
 
 
-def debye_A(T):
-    return 0.4918 + 6.6097e-4 * (T - 25) + 5e-6 * (T - 25) ** 2
+def log_K_pair(metal, T):
+    """log10 K for metal + CO3(2-) = metal-CO3 (aq). Mg: Plummer et al. 1988; Ca: Plummer and Busenberg 1982."""
+    TK = T + 273.15
+    if metal == "Mg+2":
+        return -32.225 + 1093.486 / TK + 12.72433 * math.log10(TK)
+    return -1228.732 - 0.299444 * TK + 35512.75 / TK + 485.818 * math.log10(TK)
 
 
-def davies_log_gamma(z, I, A):
-    s = math.sqrt(I)
-    return -A * z * z * (s / (1 + s) - 0.3 * I)
+CARB = "carbonic acid"
+ION_PAIR = {"Mg+2": "MgCO3", "Ca+2": "CaCO3"}
 
 
 def r_conductivity(I):
@@ -56,6 +64,7 @@ def r_conductivity(I):
 
 class Beaker:
     def __init__(self, locker=None, store=None, T_C=25.0):
+        self.model_choice = "auto"          # or "Davies", "SIT", "Pitzer"
         self.locker = locker or Locker("locker.json")
         self.store = store or CompoundStore(self.locker)
         self.T = T_C
@@ -303,18 +312,6 @@ class Beaker:
         return tot / (self.density() / 1000.0) if tot else 0.0
 
     # ------------------------------------------------------------ chemistry
-    def _pitzer_eligible(self):
-        return 20 <= self.T <= 30 and self._pitzer_composition_ok()
-
-    def _pitzer_composition_ok(self):
-        if not any(v > 0 for v in list(self.ions.values()) + list(self.acids.values())):
-            return False            # pure water: nothing for Pitzer to do
-        if set(self.acids) - {SW_SALT}:
-            return False
-        if set(self.ions) - {"Na+", "Cl-"}:
-            return False
-        return True
-
     def _acid_systems(self):
         out = []
         for name, tot in self.acids.items():
@@ -330,14 +327,18 @@ class Beaker:
         return {n: (self.locker.data["acids"][n]["polymer_ref"], self.locker.data["acids"][n]["polymers"])
                 for n, t in self.acids.items() if t > 0 and self.locker.data["acids"][n].get("polymers")}
 
-    def _davies(self, w_kg):
+    def _solve(self, w_kg, model):
+        """Speciate with one activity model."""
         T = self.T
         A = debye_A(T)
+        gfun, extra, aw = activity.MODELS[model], self._own_pitzer(), 1.0
         Kw = 10 ** -pKw(T + 273.15)
         systems = self._acid_systems()
         polys = self._polymers()
         fixed = {i: n / w_kg for i, n in self.ions.items() if n > 0}
         charges = {i: self.store.ion(i)["charge"] for i in fixed}
+        # neutral MgCO3 and CaCO3 ion pairs
+        metals = {i: 10 ** log_K_pair(i, T) for i in ION_PAIR if fixed.get(i, 0) > 0 and self.acids.get(CARB, 0) > 0}
 
         def build(logh, gam):
             h = 10 ** logh
@@ -370,45 +371,54 @@ class Beaker:
                     x = 10 ** lx
                     for pid, v in mono_poly(lx).items():
                         sp[pid] = sp.get(pid, 0.0) + v
+                if name == CARB and metals:
+                    # free CO3 = c:  c * den/rel + sum K' M c / (1 + K' c) = total carbonate, with M the total metal
+                    Kp = {i: K * gam.get(i, 1.0) * gam.get("CO3-2", 1.0) / gam.get(ION_PAIR[i], 1.0) for i, K in metals.items()}
+                    q = den / rel[-1]
+                    c = brentq(lambda v: v * q + sum(k * fixed[i] * v / (1 + k * v) for i, k in Kp.items()) - T_kg, 0.0, 1.000001 * T_kg / q, xtol=1e-300, rtol=1e-14)
+                    for i, k in Kp.items():
+                        sp[i] = fixed[i] / (1 + k * c)
+                        sp[ION_PAIR[i]], charges[ION_PAIR[i]] = fixed[i] - sp[i], 0
+                    x = c * q
                 for k, i in enumerate(ids):
                     sp[i] = sp.get(i, 0.0) + x * rel[k] / den
                     charges[i] = zs[k]
             sp["H+"], charges["H+"] = h, 1
-            sp["OH-"], charges["OH-"] = Kw / (aH * gam.get("OH-", 1.0)), -1
+            sp["OH-"], charges["OH-"] = Kw * aw / (aH * gam.get("OH-", 1.0)), -1
             return sp
 
         def cb(logh, gam):
             sp = build(logh, gam)
-            return sum(charges[i] * m for i, m in sp.items())
+            return sum(charges[i] * v for i, v in sp.items())
 
         gam = {}
-        for it in range(200):
+        for it in range(300):
             f = lambda lh: cb(lh, gam)
             try:
                 logh = brentq(f, -15, 1.5, xtol=1e-13)
             except ValueError:
                 raise RuntimeError("Charge balance has no solution in the pH range -1.5 to 15.")
             sp = build(logh, gam)
-            I = 0.5 * sum(m * charges[i] ** 2 for i, m in sp.items())
-            new = {i: 10 ** davies_log_gamma(charges[i], I, A) if charges[i] else 1.0 for i in sp}
-            if max(abs(math.log(new[i] / gam.get(i, 1.0))) for i in new) < 1e-10 and it > 0:
+            act = gfun(sp, charges, T, extra)
+            new = {i: math.exp(max(-60.0, min(60.0, v))) for i, v in act["lng"].items()}
+            aw = act["aw"]
+            if max(abs(math.log(new[i] / gam.get(i, 1.0))) for i in new) < 1e-9 and it > 0:
                 gam = new
                 break
-            gam = {i: 0.5 * gam.get(i, 1.0) + 0.5 * new[i] for i in new}
+            w = 0.6 if it < 60 else 0.25                       # smaller steps when a mixture oscillates
+            gam = {i: math.exp((1 - w) * math.log(gam.get(i, 1.0)) + w * math.log(new[i])) for i in new}
+        else:
+            raise RuntimeError(f"The {model} calculation did not settle for this mixture.")
         sp = build(logh, gam)
-        I = 0.5 * sum(m * charges[i] ** 2 for i, m in sp.items())
+        I = act["I"]
         pH = -math.log10(sp["H+"] * gam["H+"])
         trace = [
             ("Ionic strength", "I = 1/2 sum(m_i z_i^2)  (molal scale)", f"I = {I:.5g} mol/kg"),
-            ("Debye-Hueckel slope", "A(T) = 0.4918 + 6.6097e-4 (T-25) + 5e-6 (T-25)^2",
-             f"A({T:g} C) = {A:.4f}"),
-            ("Davies activity coefficient", "log10 g_i = -A z_i^2 [ sqrt(I)/(1+sqrt(I)) - 0.3 I ]; neutral species g = 1",
-             ", ".join(f"g({i}) = {gam[i]:.3f}" for i in ("H+", "OH-") if i in gam)),
             ("Temperature dependence of pKa", "pK(T) = pK25 + dH/(R ln10) (1/T - 1/298.15)",
              "; ".join(f"{n}: " + ", ".join(f"{p:.3f}" for p in pk) for n, _, _, _, pk in systems) or "no weak acids present"),
             ("Mass action for each acid step", "a_H a_(k+1) / a_k = K_k  ->  m_(k+1)/m_k = K_k g_k / (a_H g_(k+1))",
              "speciation fractions from the products of these ratios"),
-            ("Water autoionization", "a_H a_OH = Kw (a_w taken as 1)", f"pKw({T:g} C) = {pKw(T+273.15):.3f}"),
+            ("Water autoionization", "a_H a_OH = Kw a_w", f"pKw({T:g} C) = {pKw(T+273.15):.3f}, a_w = {aw:.4f}"),
             ("Charge balance", "sum_i z_i m_i = 0, including m_H and m_OH", "solved for log10 m_H with Brent's method; activities iterated"),
             ("pH", "pH = -log10 a_H = -log10(m_H g_H)", f"pH = {pH:.3f}"),
         ]
@@ -422,18 +432,83 @@ class Beaker:
                              "pK25": [st["pKa25"] for st in rec["steps"]],
                              "dH": [st["dH_kJ"] if st.get("dH_kJ") is not None else 0.0 for st in rec["steps"]],
                              "polymers": rec.get("polymers", []), "polymer_ref": rec.get("polymer_ref")})
-        return {"molality": sp, "gamma": gam, "charges": charges, "I": I, "pH": pH, "trace": trace,
-                "model": "Davies", "A": A, "Kw": Kw, "systems": sys_info}
+        conj = {i for _, _, ids, _, _ in systems for i in ids if i not in ("HSO4-", "SO4-2")} | {p["id"] for _, pl in polys.values() for p in pl}
+        sulfate = self.acids.get(SW_SALT, 0) > 0
+        return {"molality": sp, "gamma": gam, "charges": charges, "I": I, "pH": pH, "trace": trace, "conj": conj,
+                "pH_total": -math.log10(sp["H+"] + sp.get("HSO4-", 0.0)) if sulfate else None,
+                "model": model, "A": A, "Kw": Kw, "systems": sys_info, "phi": act.get("phi"), "a_w": aw, "F": act.get("F")}
 
-    def _pitzer(self, w_kg):
-        S_tot = self.acids.get(SW_SALT, 0.0) / w_kg
-        inp = {"H2SO4": S_tot, "NaOH": self.ions.get("Na+", 0.0) / w_kg, "HCl": self.ions.get("Cl-", 0.0) / w_kg}
-        r = solve_sulfate_system(inp, self.T, self.locker)
-        charges = {"H+": 1, "OH-": -1, "Na+": 1, "Cl-": -1, "HSO4-": -1, "SO4-2": -2}
-        sp = {k: v for k, v in r["molality"].items()}
-        return {"molality": sp, "gamma": r["gamma"], "charges": charges, "I": r["I"], "pH": r["pH_free"],
-                "pH_total": r["pH_total"], "trace": r["trace"], "missing": r["missing"], "model": "Pitzer",
-                "phi": r["phi"], "a_w": r["a_w"], "K": r["K_HSO4"], "Kw": 10 ** -pKw(self.T + 273.15)}
+    def _own_pitzer(self):
+        """Pitzer values a visitor added to the locker: they take priority over the built-in table."""
+        return {k: (r["beta0"], r["beta1"], r.get("beta2", 0.0), r["Cphi"], None) for k, r in self.locker.data["binary"].items()
+                if r.get("added") != "seed"}
+
+    def _cover(self, model, r):
+        return activity.coverage(model, r["molality"], r["charges"], r["conj"], self._own_pitzer())
+
+    def _pick(self, w_kg):
+        """(core result, reason) for the best model. Depends only on the contents and temperature."""
+        d = self._solve(w_kg, "Davies")
+        if d["I"] < DILUTE_I:
+            return d, f"the solution is dilute (below {DILUTE_I:g} mol/kg)"
+        share, miss = self._cover("Pitzer", d)
+        if share >= COVER:
+            try:
+                return self._solve(w_kg, "Pitzer"), "published Pitzer constants cover the main ions"
+            except RuntimeError:
+                why = "the Pitzer calculation did not settle"
+        else:
+            c, a, _ = miss[0]
+            why = f"this app has no Pitzer constants for {c} with {a}"
+        return self._solve(w_kg, "SIT"), why
+
+    def _confidence(self, r):
+        """(label, share of interactions without published constants, those pairs)."""
+        I, dT, model = r["I"], abs(self.T - 25.0), r["model"]
+        share, miss = self._cover(model, r)
+        z, m = r["charges"], r["molality"]
+        big = I > 0 and sum(0.5 * v * z[i] ** 2 for i, v in m.items() if abs(z[i]) >= 4) / I > 0.1
+        order = ["good", "estimated", "low", "unreliable"]
+        if model == "Davies":
+            k = 0 if I <= 0.1 else 1 if I <= 0.5 else 2 if I <= 2 else 3
+        elif model == "Pitzer":
+            k = 2 if I > 6 or share < 0.8 else 1 if share < COVER or self._lone_acids(r) else 0
+        else:
+            # Borrowed values were within 0.13 log unit of Pitzer at 1-2 mol/kg for the salts that could be tested; left-out ones were up to 0.5 off.
+            zero = sum(p[2] for p in miss if activity.sit_eps(p[0], p[1])[2] == "none")
+            k = 2 if I > 3.5 or zero > 0.2 or (I > 2 and share < 0.5) else 0 if I <= 0.3 and share >= 0.9 else 1
+        if big:
+            k = max(k, 1 if I < 0.1 else 2)
+        if model != "Davies":
+            k = max(k, 0 if dT <= 10 else 1 if dT <= 25 else 2)
+        return order[k], 1 - share, miss
+
+    def _lone_acids(self, r):
+        """Ions of the weak acids present (over 1 % of that acid) with no Pitzer constant for the main cation. They are minor in the
+        ion balance but help set the pH."""
+        z, m, own = r["charges"], r["molality"], self._own_pitzer()
+        cats = [i for i in m if z[i] > 0 and i != "H+"]
+        if not cats:
+            return []
+        c = max(cats, key=lambda i: m[i] * z[i])
+        out = []
+        for name, tot, ids, zs, _ in self._acid_systems():
+            for i in ids:
+                if z.get(i, 0) < 0 and m.get(i, 0) > 0.01 * tot / (self.water_g / 1000.0) and m[i] > 1e-6 and not activity.ca_params(c, i, own):
+                    out.append(i)
+        return out
+
+    def compare(self):
+        """pH and ionic strength from every model, for the side-by-side table."""
+        w = self.water_g / 1000.0
+        out = {}
+        for k in ("Pitzer", "SIT", "Davies"):
+            try:
+                r = self._solve(w, k)
+                out[k] = {"pH": r["pH"], "I": r["I"], "confidence": self._confidence(r)[0], "gamma": r["gamma"], "molality": r["molality"], "core": r}
+            except RuntimeError as e:
+                out[k] = {"error": str(e)}
+        return out
 
     # ------------------------------------------------------------ result
     def conductivity(self, conc, I):
@@ -449,43 +524,19 @@ class Beaker:
         if self.water_g <= 0:
             raise ValueError("The beaker is empty.")
         w_kg = self.water_g / 1000.0
-        pitzer_error, pitzer_T = None, False
-        refs = ["Davies1962", "CRCHandbook", "UNESCO1983", "WaterKw", "ConductivityModel"]
-        fallback = None
-        res = None
-        if self._pitzer_eligible():
-            try:
-                res = self._pitzer(w_kg)
-                refs += ["Pitzer1991", "PitzerRoySilvester1977", "PitzerMayorga1973", "Humphreys2022"]
-                try:
-                    fallback = self._davies(w_kg)
-                except RuntimeError:
-                    fallback = None
-            except Exception as e:  # fall back, but say so
-                pitzer_error = str(e)
-                res = None
-        if res is None:
-            res = self._davies(w_kg)
-            pitzer_T = self._pitzer_composition_ok() and not 20 <= self.T <= 30
+        if self.model_choice == "auto" or _calibrating:
+            res, why = self._pick(w_kg)
+        else:
+            res, why = self._solve(w_kg, self.model_choice), "you chose it"
         I = res["I"]
         m = res["molality"]
-        if self._polymers():
-            refs += ["MoSpeciation"]
         dens = self.density()
         conc = {i: v * w_kg / (self.volume_mL() / 1000.0) for i, v in m.items() if v > 1e-12}
         kappa_raw = self.conductivity(conc, I)
         kappa = kappa_raw * self.kappa_factor
 
-        if res["model"] == "Pitzer":
-            used = [r for k, r in self.locker.data["binary"].items() if all(m.get(i, 0) > 1e-4 for i in k.split("|"))]
-            checked = all(r.get("ref") for r in used) and not self.acids.get(SW_SALT, 0) > 0
-            conf = "out of range" if I > 6 else "good" if checked else "estimated"
-            conf_note = f"Pitzer model at I = {I:.3g} mol/kg."
-        else:
-            conf = "good" if I <= 0.1 else "estimated" if I <= 0.5 else "low" if I <= 2 else "unreliable"
-            conf_note = f"Davies equation at I = {I:.3g} mol/kg."
-        if self.fill_info and self.fill_info["S"] > 0:
-            refs += ["PSS78", "Hill1986", "WatersMillero2013"]
+        conf, gap, gap_pairs = self._confidence(res)
+        conf_note = f"Ionic strength {I:.3g} mol/kg. Used because {why}."
         vol = self.volume_mL()
 
         rows = []
@@ -499,18 +550,16 @@ class Beaker:
                 mass_i = float("nan")
             rows.append({"species": i, "charge": res["charges"].get(i, 0), "mol/L": c_i, "mol/kg water": v,
                          "mass conc. (mg/L)": mass_i * 1000.0, "activity coeff.": res["gamma"].get(i, 1.0)})
-        out = {"pH": res["pH"], "pH_total": res.get("pH_total") if self.acids.get(SW_SALT, 0) > 0 else None, "I": I, "I_molar": I * w_kg / (vol / 1000.0), "kappa_mScm": kappa, "kappa_raw": kappa_raw,
+        out = {"pH": res["pH"], "pH_total": res["pH_total"], "I": I, "I_molar": I * w_kg / (vol / 1000.0), "kappa_mScm": kappa, "kappa_raw": kappa_raw,
                "volume_mL": vol, "density": dens, "model": res["model"], "confidence": conf, "conf_note": conf_note,
-               "species": rows, "pitzer_error": pitzer_error, "pitzer_T": pitzer_T, "pitzer_missing": res.get("missing", []), "trace": list(res["trace"]),
-               "refs": list(dict.fromkeys(refs)), "T": self.T,
+               "species": rows, "gap": gap, "gap_pairs": gap_pairs, "lone": self._lone_acids(res) if res["model"] == "Pitzer" else [], "why": why, "auto": self.model_choice == "auto", "trace": list(res["trace"]),
+               "T": self.T,
                "totals": {k: v / w_kg for k, v in {**self.ions, **self.acids}.items() if v > 0},
                "has_sulfate": self.acids.get(SW_SALT, 0) > 0, "water_kg": w_kg, "kappa_factor": self.kappa_factor, "fill": self.fill_info}
         out["trace"].append(("Conductivity", "kappa = sum_i lambda0_i c_i * r(I) * [1 + 0.02 (T-25)];  r = 1 - 0.6565 sqrt(I)/(1 + 1.045 sqrt(I))",
                              f"kappa = {kappa:.4g} mS/cm" + (f" (after PSS-78 calibration x {self.kappa_factor:.3f})" if self.kappa_factor != 1 else "")))
         out["trace"].append(("Volume", "rho = rho_water(T) + 0.75 (g dissolved / kg solution);  V = mass / rho",
                              f"rho = {dens:.1f} kg/m3, V = {vol:.1f} mL"))
-        if fallback:
-            out["davies_compare"] = {"pH": fallback["pH"], "I": fallback["I"]}
         terms = [(i, self.store.ion(i)["lambda0"], conc[i]) for i in conc
                  if i in self.store.data["ions"] and self.store.ion(i)["lambda0"]]
         r_I = r_conductivity(I)
@@ -520,48 +569,17 @@ class Beaker:
         out["dT_total"] = self.T - self.T0
         out["adds"] = [dict(a) for a in self.adds]
         out["heat_missing"] = [a["compound"] for a in self.adds if a["dH"] is None]
-        if self.adds:
-            out["refs"].append("ThermalModel")
         out["calc"] = {"T": self.T, "T_K": self.T + 273.15, "T0": self.T0, "w_kg": w_kg, "V_mL": vol, "rho": dens / 1000.0,
                        "rho_w": water_density(self.T) / 1000.0, "water_g": self.water_g, "dissolved_g": self.dissolved_g,
                        "frac": self.mass_fraction_dissolved(), "cp": cp_solution(self.mass_fraction_dissolved()),
                        "A": res.get("A"), "Kw": res.get("Kw"), "systems": res.get("systems") or [],
-                       "phi": res.get("phi"), "a_w": res.get("a_w"), "K": res.get("K"),
+                       "phi": res.get("phi"), "a_w": res.get("a_w"), "F": res.get("F"),
                        "kappa_terms": terms, "kappa0": sum(l * c for _, l, c in terms), "r_I": r_I, "tfac": tfac,
                        "kf": self.kappa_factor, "kappa": kappa, "molality": dict(m), "charges": dict(res["charges"]),
                        "gamma": dict(res["gamma"]), "I": I, "pH": res["pH"], "conc": conc}
-        if res["model"] == "Pitzer":
-            from locker import _key
-            zc = res["charges"]
-            cats = [i for i in m if zc.get(i, 0) > 0 and m[i] > 1e-9]
-            ans = [i for i in m if zc.get(i, 0) < 0 and m[i] > 1e-9]
-            D = self.locker.data
-            pz = {"binary": [], "theta": [], "psi": []}
-            for ci in cats:
-                for ai in ans:
-                    rec = self.locker.binary(ci, ai)
-                    if rec:
-                        pz["binary"].append((ci, ai, rec["beta0"], rec["beta1"], rec["beta2"], rec["Cphi"]))
-            for grp in (cats, ans):
-                for x in range(len(grp)):
-                    for y in range(x + 1, len(grp)):
-                        rec = D["theta"].get(_key(grp[x], grp[y]))
-                        if rec:
-                            pz["theta"].append((grp[x], grp[y], rec["theta"]))
-            for grp, other in ((cats, ans), (ans, cats)):
-                for x in range(len(grp)):
-                    for y in range(x + 1, len(grp)):
-                        for o in other:
-                            rec = D["psi"].get(_key(grp[x], grp[y], o))
-                            if rec:
-                                pz["psi"].append((grp[x], grp[y], o, rec["psi"]))
-            out["calc"]["pitz"] = pz
-        src = {s_.get(k) for a, v in self.acids.items() if v > 0 for s_ in self.locker.data["acids"][a]["steps"] for k in ("pKa_ref", "dH_ref")}
-        src |= {self.store.data["ions"][i].get("ref") for i in m if i in self.store.data["ions"] and m[i] > 1e-9}
-        src |= {self.store.data["compounds"].get(a["compound"], {}).get("dH_ref") for a in self.adds}
-        if res["model"] == "Pitzer":
-            src.add("HMW1984")
-        out["refs"] = list(dict.fromkeys(out["refs"] + sorted(x for x in src if x)))
+        out["calc"]["inter"] = activity.interactions(res["model"], m, res["charges"], res["conj"], self._own_pitzer())
+        from references import used
+        out["uses"], out["methods"] = used(out, self, [res])
         from messages import build
         out["messages"] = build(out, self)
         out["warnings"] = [f"{g['title']}. {g['text']}" for g in out["messages"]]

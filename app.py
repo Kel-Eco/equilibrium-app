@@ -10,7 +10,7 @@ from ui_svg import beaker_svg
 from datetime import datetime
 import time
 from ui_svg import D as ANIM_SECONDS
-from references import REFERENCES
+from references import REFERENCES, used
 import pss78
 import datadir
 import math
@@ -77,6 +77,8 @@ COLUMN_NODE = {"charge": "charge_balance", "mol/L": "conc", "mass conc. (mg/L)":
 PH_HELP = ("pH is defined from the activity of H\u207a, using mol per kg of water: pH = \u2212log\u2081\u2080(m \u00d7 \u03b3). Mol/kg does not change when the "
            "solution warms and expands, and the activity models are fitted in it. Working in mol/L, with the activity coefficient converted to match, "
            "changes pH by only about 0.001 at 25 \u00b0C.")
+MODEL_HELP = ("How the app corrects for ions affecting each other. Automatic uses Davies in dilute solutions, Pitzer when published constants cover the main "
+              "ions, and SIT otherwise. It chooses again after every addition. Pick a model to keep it fixed.")
 METRIC_NODE = {"pH": "pH", "kappa": "conductivity", "T": "temperature", "I": "ionic_strength", "V": "density", "rho": "density"}
 
 
@@ -97,6 +99,22 @@ def node_for_cell(species, column, N):
     return COLUMN_NODE.get(column)
 
 
+def switch_note(b, r):
+    """A message when the last addition made the app change activity model, with the part of the pH change that comes from the switch."""
+    prev, la = st.session_state.get("prev_result"), b.last_add
+    if not (prev and la and r["auto"] and prev.get("auto") and st.session_state.get("prev_for") == la["id"] and prev["model"] != r["model"]):
+        return None
+    if not prev["adds"] and prev["fill"]["S"] == 0:
+        return None                                        # plain water: nothing to compare
+    try:
+        d = r["pH"] - b._solve(b.water_g / 1000.0, prev["model"])["pH"]
+        part = f"With {prev['model']}, the pH would read {r['pH'] - d:.2f} instead of {r['pH']:.2f}. That difference of {abs(d):.2f} comes from the change of model, not from the chemistry."
+    except RuntimeError:
+        part = "The earlier model cannot solve this mixture."
+    return {"key": "switch", "level": "info", "title": f"Model changed from {prev['model']} to {r['model']}",
+            "text": f"This happened because {r['why']}. {part}", "node": "gamma"}
+
+
 def run_add(b, fn):
     """Run an addition: keep the old table on screen until the animation ends, then refresh."""
     try:
@@ -106,6 +124,7 @@ def run_add(b, fn):
             st.session_state.prev_result = None
         st.session_state.prev_log = list(b.log)
         fn()
+        st.session_state.prev_for = b._anim_id
         st.rerun()
     except ValueError as e:
         st.error(str(e))
@@ -261,11 +280,20 @@ def main():
     if la:
         st.session_state.anim_done = la["id"]          # play each addition's animation once
     r = None
+    b.model_choice = {"Automatic": "auto"}.get(st.session_state.get("model_sel") or "Automatic", st.session_state.get("model_sel"))
     if b.water_g > 0:
         try:
             r = st.session_state.prev_result if delay else b.result()
         except Exception as e:
             st.error(f"Could not solve this composition: {e}")
+    comp = None
+    if r and not delay:
+        note = switch_note(b, r)
+        if note:
+            r["messages"] = [note] + r["messages"]
+        if st.session_state.get("model_cmp"):
+            comp = b.compare()
+            r["uses"], r["methods"] = used(r, b, [v["core"] for v in comp.values() if "core" in v])
     N, roots = equations.build_tree(r) if r else ({}, [])
     WIDTHS = [2, 3]
 
@@ -299,10 +327,17 @@ def main():
                     st.session_state.eq_focus, st.session_state.eq_from = METRIC_NODE[key], "value"
             extra = [f"Ionic strength per litre of solution: {r['I_molar']:.4g} mol/L."]
             extra += [f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}."] if r.get("pH_total") is not None else []
-            if "davies_compare" in r:
-                extra.append(f"For comparison, Davies alone gives pH {r['davies_compare']['pH']:.2f}.")
             if extra:
                 st.caption(" ".join(extra))
+            st.segmented_control("Activity model", ["Automatic", "Pitzer", "SIT", "Davies"], default="Automatic", key="model_sel", help=MODEL_HELP)
+            st.toggle("Compare the three models", key="model_cmp")
+            if comp:
+                ions = [x["species"] for x in r["species"] if x["charge"] != 0][:4]
+                ions += [] if "H+" in ions else ["H+"]
+                st.dataframe(pd.DataFrame([{"model": k + (" (in use)" if k == r["model"] else ""), **(
+                    {"pH": f"{v['pH']:.3f}", "confidence": v["confidence"], **{f"\u03b3 {i}": f"{v['gamma'].get(i, 1):.3f}" for i in ions}} if "pH" in v
+                    else {"pH": "did not solve"})} for k, v in comp.items()]), hide_index=True, width="stretch")
+                st.caption("\u03b3 is the activity coefficient: effective concentration divided by actual concentration.")
 
     if r:
         # row 2: protective equipment | species
@@ -361,10 +396,14 @@ def main():
             open_all = st.checkbox("Expand all equations", value=False)
             st.markdown(equations.to_html(N, roots, open_all), unsafe_allow_html=True)
             with st.expander("References used for this result"):
-                for k in r["refs"]:
+                st.caption("Only sources that supplied an equation or a number for this solution" + (", for all three models shown." if comp else "."))
+                for k, what in r["uses"]:
                     ref = REFERENCES[k]
                     doi = f" https://doi.org/{ref['doi']}" if ref["doi"] else ""
-                    st.markdown(f"**[{k}]** {ref['cite']}{doi}  \n*Used for:* {ref['used_for']}")
+                    st.markdown(f"**[{k}]** {ref['cite']}{doi}  \n*Supplied:* " + "; ".join(what).replace("+", "\\+") + ".")
+                st.markdown("**Methods written for this app**")
+                for name, text in r["methods"]:
+                    st.markdown(f"**{name}.** {text}")
         focus = st.session_state.get("eq_focus")
         if focus in N:
             with (msg_slot if st.session_state.get("eq_from") == "message" else focus_slot):
@@ -395,12 +434,8 @@ def main():
         rows = checked_constants.table(locker, store)
         ok = sum(x["checked"] == "yes" for x in rows)
         st.markdown(f"**{ok} of {len(rows)}** constants were compared with a published table. The rest were entered from memory and still need checking. "
-                    "Source names match the reference list below.")
+                    "This covers the whole app; the references above list only what this solution used.")
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-    with st.expander("All references and their status"):
-        for k, ref in REFERENCES.items():
-            doi = f" https://doi.org/{ref['doi']}" if ref["doi"] else ""
-            st.markdown(f"**[{k}]** ({ref['status']}) {ref['cite']}{doi}  \n*Used for:* {ref['used_for']}")
     with st.expander("Chemical locker: add a chemical or ion"):
         st.caption("A source is required. New entries count as not yet checked.")
         with st.form("addion"):

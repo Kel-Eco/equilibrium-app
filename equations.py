@@ -53,6 +53,7 @@ WIKI = {
     "dh_F": [("Pitzer equations", "Pitzer_equations")],
     "binary": [("Pitzer equations", "Pitzer_equations")],
     "mixing": [("Pitzer equations", "Pitzer_equations")],
+    "gamma_sit": [("Specific ion interaction theory", "Specific_ion_interaction_theory"), ("Activity coefficient", "Activity_coefficient")],
     "gamma_pitzer": [("Pitzer equations", "Pitzer_equations"), ("Activity coefficient", "Activity_coefficient")],
     "osmotic": [("Osmotic coefficient", "Osmotic_coefficient")],
     "aw": [("Water activity", "Water_activity")],
@@ -162,74 +163,43 @@ def build_tree(res):
         "Conductivity", "The number a conductivity probe would read at this temperature (approximate).",
         cond_eq, cond_leg, needs=cond_needs, value=_tv(tr, "Conductivity"))
 
+    model = res["model"]
+    N["aphi"] = _N(
+        "Debye–Hückel osmotic slope",
+        "Strength of long-range ion attraction in water at this temperature. All three activity models start from it.",
+        ["A_φ(T) = 0.3915 + 6.7×10⁻⁴ (T − 298.15) + 3.12×10⁻⁶ (T − 298.15)²"],
+        [("A_φ", "osmotic Debye–Hückel slope", "kgᵒ·⁵ mol⁻°·⁵"), T_K])
     if not pitzer:
         N["debye_A"] = _N(
             "Debye–Hückel slope",
-            "Strength of the long-range ion attraction in water at this temperature; the scale for all Davies "
-            "activity coefficients.",
-            ["A(T) = 0.4918 + 6.6097×10⁻⁴ (t − 25) + 5×10⁻⁶ (t − 25)²"],
-            [("A", "Debye–Hückel slope", "kgᵒ·⁵ mol⁻°·⁵"), ("t", "temperature", "°C")],
-            value=_tv(tr, "Debye-Hueckel slope"))
+            "The same slope written for base-10 logarithms.",
+            ["A = 3 A_φ / ln 10"],
+            [("A", "Debye–Hückel slope", "kgᵒ·⁵ mol⁻°·⁵")], needs=["aphi"])
+    if model == "Davies":
         N["gamma"] = _N(
             "Activity coefficients (Davies)",
-            "Corrects concentrations to effective concentrations (activities). Needed because pH and equilibrium "
-            "constants are defined with activities. Reliable only to roughly I ≤ 0.5 mol/kg.",
+            "Corrects concentrations to effective concentrations (activities). Uses only the charge and the ionic strength, so all ions of the "
+            "same charge get the same value. Good in dilute solutions; unreliable above about 0.5 mol/kg.",
             ["log₁₀ γ_i = −A z_i² [ √I / (1 + √I) − 0.3 I ]", "neutral species: γ = 1"],
             [("γ_i", "activity coefficient of ion i", "—"), ("A", "Debye–Hückel slope", "—"),
              ("z_i", "charge", "—"), ("I", "ionic strength", "mol/kg")],
-            needs=["debye_A", "ionic_strength"], value=_tv(tr, "Davies activity coefficient"))
-        N["pka"] = _N(
-            "Temperature dependence of pKₐ",
-            "Acid constants change with temperature; this shifts them from 25 °C to the beaker temperature.",
-            ["pK(T) = pK₂₅ + ΔH / (R ln 10) × (1/T − 1/298.15)"],
-            [("pK₂₅", "acid constant at 25 °C (locker)", "—"), ("ΔH", "enthalpy of dissociation (locker)", "J/mol"), R_, T_K],
-            value=_tv(tr, "Temperature dependence of pKa"))
-        N["mass_action"] = _N(
-            "Acid–base speciation",
-            "Splits each acid (phosphate, acetate, carbonate…) into its protonation forms at the current pH.",
-            ["a_H × a_(k+1) / a_k = K_k", "m_(k+1) / m_k = K_k γ_k / (a_H γ_(k+1))",
-             "m_k = m_total × α_k   (α_k from the products of the ratios)"],
-            [("K_k", "k-th acid constant at T", "—"), ("a_H", "H⁺ activity", "—"),
-             ("γ_k", "activity coefficient of form k", "—"), ("α_k", "fraction in form k", "—"),
-             ("m_total", "total of that acid system", "mol/kg")],
-            needs=["pka", "gamma", "totals"], value=_tv(tr, "Mass action for each acid step"))
-        if any(s_.get("polymers") for s_ in res["calc"]["systems"]):
-            N["polymer"] = _N(
-                "Polynuclear species (molybdate)",
-                "Molybdate condenses into larger ions such as heptamolybdate as the solution gets more acidic or more concentrated. "
-                "These formation equilibria set how much of the total molybdenum is monomer and how much is polymer.",
-                ["n MoO₄²⁻ + h H⁺ ⇌ species + water,   β = a_species / (a_MoO₄ⁿ a_Hʰ)",
-                 "m_species = β a_MoO₄ⁿ a_Hʰ / γ_species",
-                 "m_Mo,total = m_monomers + Σ n_j m_j   (solved for the free monomer)"],
-                [("β", "overall formation constant at 25 °C, I = 0 (locker)", "—"),
-                 ("n", "number of molybdenum atoms in the species", "—"), ("h", "number of H⁺ consumed", "—"),
-                 ("a_MoO₄", "activity of the MoO₄²⁻ monomer", "—"), ("a_H", "H⁺ activity", "—"),
-                 ("m_Mo,total", "total molybdenum added", "mol/kg")],
-                needs=["pka", "gamma", "totals"], value=_tv(tr, "Polynuclear species"),
-                note="No temperature dependence is applied to β. Davies is unreliable for 5-/6- ions above I ~ 0.1, so results for "
-                     "concentrated molybdate reagents are rough.")
-            N["mass_action"]["needs"].append("polymer")
-        N["charge_balance"] = _N(
-            "Charge balance",
-            "The solution is electrically neutral. This single condition determines the free H⁺ (hence pH).",
-            ["Σ z_i m_i = 0   (including m_H and m_OH)"],
-            [("z_i", "charge of species i", "—"), ("m_i", "molality of species i", "mol/kg")],
-            needs=["mass_action", "kw", "totals"], value=_tv(tr, "Charge balance"),
-            note="Solved for log₁₀ m_H with Brent's method; activity coefficients re-iterated until stable. "
-                 "(The linked Pauling page is about charge on atoms in ionic structures, a related but different idea.)")
-        N["pH"] = _N(
-            "pH",
-            "Acidity on the activity scale, which is what a pH electrode reports after calibration.",
-            ["a_H = m_H × γ_H", "pH = −log₁₀ a_H"],
-            [("a_H", "H⁺ activity", "—"), ("m_H", "free H⁺ molality", "mol/kg"), ("γ_H", "H⁺ activity coefficient", "—")],
-            needs=["charge_balance", "gamma"], value=_tv(tr, "pH"))
-        roots = ["density", "conc", "pH", "conductivity"]
+            needs=["debye_A", "ionic_strength"])
+    elif model == "SIT":
+        N["sit_eps"] = _N(
+            "Ion-interaction constants (SIT)",
+            "One constant for each cation with each anion. Where none is published, the value of a similar ion is borrowed, or zero is used.",
+            ["ε(cation, anion)"], [("ε", "specific ion interaction coefficient", "kg/mol")])
+        N["gamma"] = _N(
+            "Activity coefficients (SIT)",
+            "Specific ion interaction theory: a long-range term like Davies, plus one constant for each pair of oppositely charged ions, so "
+            "different ions get different values. Most useful up to about 3.5 mol/kg.",
+            ["log₁₀ γ_i = −A z_i² √I / (1 + 1.5 √I) + Σ_k ε(i,k) m_k", "neutral species: γ = 1"],
+            [("γ_i", "activity coefficient of ion i", "—"), ("A", "Debye–Hückel slope", "—"), ("z_i", "charge", "—"),
+             ("I", "ionic strength", "mol/kg"), ("ε(i,k)", "interaction constant with each oppositely charged ion k", "kg/mol"), ("m_k", "molality of ion k", "mol/kg")],
+            needs=["debye_A", "ionic_strength", "sit_eps"])
+        N["aw"] = _N("Water activity", "Effective concentration of water, estimated from how much is dissolved.", ["ln a_w = −M_w Σm"],
+                     [("a_w", "water activity", "—"), ("M_w", "molar mass of water", "0.018015 kg/mol"), ("Σm", "sum of all solute molalities", "mol/kg")])
     else:
-        N["aphi"] = _N(
-            "Debye–Hückel osmotic slope",
-            "Strength of long-range ion attraction used by the Pitzer equations at this temperature.",
-            ["A_φ(T) = 0.3915 + 6.7×10⁻⁴ (T − 298.15) + 3.12×10⁻⁶ (T − 298.15)²"],
-            [("A_φ", "osmotic Debye–Hückel slope", "kgᵒ·⁵ mol⁻°·⁵"), T_K])
         N["dh_F"] = _N(
             "Debye–Hückel term F",
             "Long-range electrostatic part of every Pitzer activity coefficient.",
@@ -274,49 +244,72 @@ def build_tree(res):
             ["ln a_w = −φ M_w Σm"],
             [("a_w", "water activity", "—"), ("M_w", "molar mass of water", "0.018015 kg/mol"), ("φ", "osmotic coefficient", "—")],
             needs=["osmotic"], value=_tv(tr, "Water activity"))
+    if model != "Davies":
         N["kw"]["eq"] = ["a_H × a_OH = K_w × a_w", "pK_w = 4470.99 / T − 6.0875 + 0.01706 T"]
         N["kw"]["legend"].append(("a_w", "water activity", "—"))
         N["kw"]["needs"] = ["aw"]
-        sulf = res.get("has_sulfate", True)
-        if sulf:
-            N["k_hso4"] = _N(
-                "Bisulfate dissociation constant",
-                "Sets the HSO₄⁻ ⇌ H⁺ + SO₄²⁻ balance, which controls pH in sulfuric acid and sulfate solutions.",
-                ["K = a_H a_SO4 / a_HSO4 = (m_H γ_H)(m_SO4 γ_SO4) / (m_HSO4 γ_HSO4)",
-                 "pK(T) = pK₂₅ + ΔH / (R ln 10) × (1/T − 1/298.15)"],
-                [("K", "dissociation constant at T", "—"), ("pK₂₅", "1.99 (K = 0.0102)", "—"), ("ΔH", "−22 kJ/mol", "—"), R_, T_K],
-                needs=["gamma"], value=_tv(tr, "HSO4- dissociation"),
-                note="Literature values of K(HSO₄⁻) range 0.0102–0.0109; the choice moves γ± by under 2%.")
-            N["s_balance"] = _N(
-                "Sulfur mass balance",
-                "All sulfate-containing species must add up to the sulfur you added.",
-                ["m_S = m_HSO4 + m_SO4"],
-                [("m_S", "total sulfur", "mol/kg"), ("m_HSO4, m_SO4", "bisulfate and sulfate", "mol/kg")],
-                needs=["totals", "k_hso4"], value=_tv(tr, "Sulfur mass balance"))
-        cb_eq = "m_H + m_Na − m_OH − m_Cl" + (" − m_HSO4 − 2 m_SO4" if sulf else "") + " = 0"
-        cb_leg = [("m_X", "molality of species X", "mol/kg")]
-        if not sulf:
-            cb_leg.append(("note", "no sulfur is present, so no HSO4/SO4 terms appear", ""))
-        N["charge_balance"] = _N(
-            "Charge balance",
-            "The solution is electrically neutral. This single condition determines the free H⁺.",
-            [cb_eq], cb_leg,
-            needs=(["s_balance"] if sulf else ["totals"]) + ["kw", "gamma"], value=_tv(tr, "Charge balance"))
-        N["pH"] = _N(
-            "pH (free scale)", "Activity-based pH of the free H⁺.",
-            ["pH = −log₁₀ (m_H γ_H)"],
-            [("m_H", "free H⁺ molality", "mol/kg"), ("γ_H", "H⁺ activity coefficient", "—")],
-            needs=["charge_balance", "gamma"], value=_tv(tr, "pH (free scale)"))
-        if sulf:
-            N["pH_total"] = _N(
-                "pH (total scale)",
-                "pH counting H⁺ bound as HSO₄⁻ as well, the convention used in seawater work. It uses "
-                "concentrations only (no activity coefficient), so it also differs from the activity pH by log γ_H.",
-                ["pH_T = −log₁₀ (m_H + m_HSO4)"],
-                [("pH_T", "pH on the total scale", "—"), ("m_H", "free H⁺ molality", "mol/kg"),
-                 ("m_HSO4", "bisulfate molality", "mol/kg")],
-                needs=["charge_balance"], value=_tv(tr, "pH (total scale)"))
-        roots = ["density", "conc", "pH"] + (["pH_total"] if sulf else []) + ["conductivity"]
+    N["pka"] = _N(
+        "Temperature dependence of pKₐ",
+        "Acid constants change with temperature; this shifts them from 25 °C to the beaker temperature.",
+        ["pK(T) = pK₂₅ + ΔH / (R ln 10) × (1/T − 1/298.15)"],
+        [("pK₂₅", "acid constant at 25 °C (locker)", "—"), ("ΔH", "enthalpy of dissociation (locker)", "J/mol"), R_, T_K],
+        value=_tv(tr, "Temperature dependence of pKa"))
+    N["mass_action"] = _N(
+        "Acid–base speciation",
+        "Splits each acid (phosphate, acetate, carbonate…) into its protonation forms at the current pH.",
+        ["a_H × a_(k+1) / a_k = K_k", "m_(k+1) / m_k = K_k γ_k / (a_H γ_(k+1))",
+         "m_k = m_total × α_k   (α_k from the products of the ratios)"],
+        [("K_k", "k-th acid constant at T", "—"), ("a_H", "H⁺ activity", "—"),
+         ("γ_k", "activity coefficient of form k", "—"), ("α_k", "fraction in form k", "—"),
+         ("m_total", "total of that acid system", "mol/kg")],
+        needs=["pka", "gamma", "totals"], value=_tv(tr, "Mass action for each acid step"))
+    if any(s_.get("polymers") for s_ in res["calc"]["systems"]):
+        N["polymer"] = _N(
+            "Polynuclear species (molybdate)",
+            "Molybdate condenses into larger ions such as heptamolybdate as the solution gets more acidic or more concentrated. "
+            "These formation equilibria set how much of the total molybdenum is monomer and how much is polymer.",
+            ["n MoO₄²⁻ + h H⁺ ⇌ species + water,   β = a_species / (a_MoO₄ⁿ a_Hʰ)",
+             "m_species = β a_MoO₄ⁿ a_Hʰ / γ_species",
+             "m_Mo,total = m_monomers + Σ n_j m_j   (solved for the free monomer)"],
+            [("β", "overall formation constant at 25 °C, I = 0 (locker)", "—"),
+             ("n", "number of molybdenum atoms in the species", "—"), ("h", "number of H⁺ consumed", "—"),
+             ("a_MoO₄", "activity of the MoO₄²⁻ monomer", "—"), ("a_H", "H⁺ activity", "—"),
+             ("m_Mo,total", "total molybdenum added", "mol/kg")],
+            needs=["pka", "gamma", "totals"], value=_tv(tr, "Polynuclear species"),
+            note="No temperature dependence is applied to β. Davies is unreliable for 5-/6- ions above I ~ 0.1, so results for "
+                 "concentrated molybdate reagents are rough.")
+        N["mass_action"]["needs"].append("polymer")
+    if any(res["calc"]["molality"].get(p, 0) > 0 for p in ("MgCO3", "CaCO3")):
+        N["ion_pair"] = _N(
+            "Carbonate ion pairs",
+            "Some carbonate is held by magnesium and calcium as dissolved, uncharged pairs. This lowers free CO₃²⁻ and so lowers the pH.",
+            ["Mg²⁺ + CO₃²⁻ ⇌ MgCO₃(aq),   K = a_MgCO3 / (a_Mg a_CO3)   (same for Ca)"],
+            [("K", "formation constant at the beaker temperature", "—"), ("a", "activity", "—")], needs=["gamma", "totals"])
+        N["mass_action"]["needs"].append("ion_pair")
+    N["charge_balance"] = _N(
+        "Charge balance",
+        "The solution is electrically neutral. This single condition determines the free H⁺ (hence pH).",
+        ["Σ z_i m_i = 0   (including m_H and m_OH)"],
+        [("z_i", "charge of species i", "—"), ("m_i", "molality of species i", "mol/kg")],
+        needs=["mass_action", "kw", "totals"], value=_tv(tr, "Charge balance"),
+        note="Solved for log₁₀ m_H with Brent's method; activity coefficients re-iterated until stable. "
+             "(The linked Pauling page is about charge on atoms in ionic structures, a related but different idea.)")
+    N["pH"] = _N(
+        "pH",
+        "Acidity on the activity scale, which is what a pH electrode reports after calibration.",
+        ["a_H = m_H × γ_H", "pH = −log₁₀ a_H"],
+        [("a_H", "H⁺ activity", "—"), ("m_H", "free H⁺ molality", "mol/kg"), ("γ_H", "H⁺ activity coefficient", "—")],
+        needs=["charge_balance", "gamma"], value=_tv(tr, "pH"))
+    roots = ["density", "conc", "pH", "conductivity"]
+    if res.get("pH_total") is not None:
+        N["pH_total"] = _N(
+            "pH (total scale)",
+            "Counts H⁺ bound as HSO₄⁻ as well, the convention used in seawater work. It uses concentrations only (no activity "
+            "coefficient), so it also differs from the activity pH by log γ_H.",
+            ["pH_T = −log₁₀ (m_H + m_HSO4)"],
+            [("pH_T", "pH on the total scale", "—"), ("m_H", "free H⁺ molality", "mol/kg"), ("m_HSO4", "bisulfate molality", "mol/kg")],
+            needs=["charge_balance"])
+        roots.append("pH_total")
 
     if res.get("adds"):
         _thermal(N, res, roots, pitzer)
@@ -330,7 +323,7 @@ def build_tree(res):
         return 1 + sum(size(c, seen) for c in N[i]["needs"])
     roots = sorted(roots, key=lambda r: (size(r), roots.index(r)))
     for i, n in N.items():
-        key = ("gamma_pitzer" if pitzer else "gamma_davies") if i == "gamma" else i
+        key = {"Pitzer": "gamma_pitzer", "SIT": "gamma_sit"}.get(model, "gamma_davies") if i == "gamma" else i
         n["wiki"] = [(lab, W + path) for lab, path in WIKI.get(key, [])]
     return N, roots
 
@@ -404,7 +397,7 @@ def _worked(N, res, pitzer):
     pKw = a_ + b_ + c_
     W["kw"] = [f"T = {T:.2f} + 273.15 = {TK:.2f} K",
                f"pK_w = {a_:.4f} − 6.0875 + {c_:.4f} = {pKw:.4f}", f"K_w = 10^(−{pKw:.4f}) = {10 ** -pKw:.4g}"]
-    if pitzer and c.get("a_w"):
+    if res["model"] != "Davies" and c.get("a_w"):
         W["kw"].append(f"K_w × a_w = {10 ** -pKw:.4g} × {c['a_w']:.5f} = {10 ** -pKw * c['a_w']:.4g}")
 
     conc = c["conc"]
@@ -430,57 +423,62 @@ def _worked(N, res, pitzer):
         W["pss78"] = [f"C({f['S']:g}, {c['T0']:.2f} °C) = {kp:.5g} mS/cm (PSS-78)",
                       f"model conductivity before calibration = {kp / c['kf']:.5g} mS/cm", f"f_cal = {kp:.5g} / {kp / c['kf']:.5g} = {c['kf']:.4f}"]
 
-    if not pitzer:
-        A = c["A"]
-        W["debye_A"] = [f"A({T:.2f} °C) = 0.4918 + 6.6097×10⁻⁴ × ({T - 25:.2f}) + 5×10⁻⁶ × ({T - 25:.2f})² = {A:.4f}"]
-        gl = []
-        for _, i in _top([(m[i], i) for i in m if z.get(i, 0) and m[i] > 1e-12])[0]:
+    import pitzer as _p
+    Aphi, it, model = _p.A_phi(TK), c.get("inter") or {}, res["model"]
+    W["aphi"] = [f"A_φ({TK:.2f} K) = 0.3915 + 6.7×10⁻⁴ × ({TK - 298.15:.2f}) + 3.12×10⁻⁶ × ({TK - 298.15:.2f})² = {Aphi:.5f}"]
+    A = c["A"]
+    W["debye_A"] = [f"A = 3 × {Aphi:.5f} / 2.30259 = {A:.4f}"]
+    big = [i for _, i in _top([(m[i], i) for i in m if z.get(i, 0) and m[i] > 1e-12])[0]]
+    if model == "Davies":
+        W["gamma"] = []
+        for i in big:
             lg = -A * z[i] ** 2 * (sI / (1 + sI) - 0.3 * I)
-            gl.append(f"{i}: log₁₀ γ = −{A:.4f} × ({z[i]})² × [{sI:.4f}/(1 + {sI:.4f}) − 0.3 × {I:.4g}] = {lg:.4f}  →  γ = {10 ** lg:.4f}")
-        W["gamma"] = gl
-        pk, ma = [], []
-        for s_ in c["systems"]:
-            for k, (p25, dh, pt) in enumerate(zip(s_["pK25"], s_["dH"], s_["pK_T"]), 1):
-                pk.append(f"{s_['name']} step {k}: pK({T:.2f} °C) = {p25} + ({dh:g}×1000)/(8.3145×ln10) × (1/{TK:.2f} − 1/298.15) = {pt:.4f}")
-            tot = s_["total"]
-            ma.append(f"{s_['name']} (total {tot:.4g} mol/kg): " + ", ".join(f"{i} {m.get(i, 0):.4g} ({100 * m.get(i, 0) / tot:.1f}%)" for i in s_["ids"]))
-        pl = []
-        for s_ in c["systems"]:
-            for p in s_.get("polymers", []):
-                ref = s_["polymer_ref"]
-                pl.append(f"{p['id']}: log β = {p['logb']:g} (n = {p['n']}, h = {p['h']});  m = {m.get(p['id'], 0):.4g} mol/kg")
-        if pl:
-            W["polymer"] = pl
-        W["pka"] = pk or ["No weak acids present."]
-        W["mass_action"] = ma or ["No weak acids present."]
+            W["gamma"].append(f"{i}: log₁₀ γ = −{A:.4f} × ({z[i]})² × [{sI:.4f}/(1 + {sI:.4f}) − 0.3 × {I:.4g}] = {lg:.4f}  →  γ = {10 ** lg:.4f}")
+    elif model == "SIT":
+        import activity
+        W["sit_eps"] = [f"ε({ca}, {an}) = {v:g}" + {"published": "", "similar": "   (borrowed from a similar ion pair)", "none": "   (no value; zero used)"}[kind]
+                        for ca, an, v, _, kind in it.get("pairs", [])]
+        W["gamma"] = []
+        for i in big:
+            ks = [k for k in m if z.get(k, 0) * z[i] < 0 and m[k] > 1e-12]
+            e = {k: activity.sit_eps(i, k)[0] if z[i] > 0 else activity.sit_eps(k, i)[0] for k in ks}
+            dh = -A * z[i] ** 2 * sI / (1 + 1.5 * sI)
+            su = sum(e[k] * m[k] for k in ks)
+            t = " + ".join(f"({e[k]:g})({m[k]:.4g})" for k in sorted(ks, key=lambda k: -m[k])[:4])
+            W["gamma"].append(f"{i}: log₁₀ γ = {dh:.4f} + [{t}{' + …' if len(ks) > 4 else ''}] = {dh:.4f} + ({su:.4f}) = {dh + su:.4f}  →  γ = {10 ** (dh + su):.4f}")
+        sm = sum(m.values())
+        W["aw"] = [f"ln a_w = −0.018015 × {sm:.4g} = {-0.018015 * sm:.6f}", f"a_w = {c['a_w']:.6f}"]
     else:
-        import pitzer as _p
-        Aphi = _p.A_phi(TK)
-        W["aphi"] = [f"A_φ({TK:.2f} K) = 0.3915 + 6.7×10⁻⁴ × ({TK - 298.15:.2f}) + 3.12×10⁻⁶ × ({TK - 298.15:.2f})² = {Aphi:.5f}"]
         part = -Aphi * (sI / (1 + 1.2 * sI) + (2 / 1.2) * math.log(1 + 1.2 * sI))
-        F = None
-        import re
-        mm = re.search(r"F = (-?[\d.]+(?:e[+-]?\d+)?)", _tv(tr_ := res["trace"], "Debye-Hueckel term"))
-        if mm:
-            F = float(mm.group(1))
-        W["dh_F"] = [f"−A_φ [√I/(1 + 1.2√I) + (2/1.2) ln(1 + 1.2√I)] = −{Aphi:.5f} × [{sI:.4f}/(1 + {1.2 * sI:.4f}) + 1.6667 × {math.log(1 + 1.2 * sI):.4f}] = {part:.5f}"]
-        if F is not None:
-            W["dh_F"].append(f"F = {part:.5f} + Σ m_c m_a B′_ca = {F:.5f}  (the B′ sum is evaluated inside the solver)")
-        pz = c.get("pitz", {})
-        W["binary"] = [f"{ca}|{an}: β₀ = {b0:g}, β₁ = {b1:g}, β₂ = {b2:g}, Cφ = {cp_:g}   (locker)" for ca, an, b0, b1, b2, cp_ in pz.get("binary", [])]
+        W["dh_F"] = [f"−A_φ [√I/(1 + 1.2√I) + (2/1.2) ln(1 + 1.2√I)] = −{Aphi:.5f} × [{sI:.4f}/(1 + {1.2 * sI:.4f}) + 1.6667 × {math.log(1 + 1.2 * sI):.4f}] = {part:.5f}",
+                     f"F = {part:.5f} + (B′ and mixing sums) = {c['F']:.5f}"]
+        W["binary"] = [f"{ca} with {an}: " + (f"β₀ = {v[0]:g}, β₁ = {v[1]:g}, β₂ = {v[2]:g}, Cφ = {v[3]:g}" if v else "no values in this app; zero used")
+                       for ca, an, v, _, _ in it.get("pairs", [])]
         W["binary"].append("B and C are evaluated numerically from these inside the solver.")
-        W["mixing"] = [f"θ({i}, {j}) = {t:g}" for i, j, t in pz.get("theta", [])] + [f"ψ({i}, {j}, {k}) = {p:g}" for i, j, k, p in pz.get("psi", [])]
-        W["mixing"] = W["mixing"] or ["No θ or ψ terms apply to the species present."]
-        W["gamma"] = [f"γ({i}) = {gam[i]:.4f}   (ln γ = {math.log(gam[i]):.4f})" for _, i in _top([(m[i], i) for i in m if z.get(i, 0) and m[i] > 1e-12])[0]]
+        W["mixing"] = ([f"θ({i}, {j}) = {t:g}" for i, j, t, _ in it.get("theta", [])] + [f"ψ({i}, {j}, {k}) = {p:g}" for i, j, k, p, _ in it.get("psi", [])]
+                       + [f"λ({i}, {j}) = {t:g}" for i, j, t, _ in it.get("lambda", [])]) or ["No mixing terms apply to the main species."]
+        W["gamma"] = [f"γ({i}) = {gam[i]:.4f}   (ln γ = {math.log(gam[i]):.4f})" for i in big]
         sm = sum(m.values())
         W["osmotic"] = [f"Σm = {sm:.4g} mol/kg", f"φ = {c['phi']:.5f}"]
         W["aw"] = [f"ln a_w = −{c['phi']:.5f} × 0.018015 × {sm:.4g} = {-c['phi'] * 0.018015 * sm:.6f}", f"a_w = {c['a_w']:.6f}"]
-        if "k_hso4" in N:
-            mH, mS_, mHS = m.get("H+", 0), m.get("SO4-2", 0), m.get("HSO4-", 0)
-            Kc = (mH * gam["H+"]) * (mS_ * gam["SO4-2"]) / (mHS * gam["HSO4-"]) if mHS else float("nan")
-            W["k_hso4"] = [f"K(T) from pK₂₅ and ΔH = {c['K']:.5g}",
-                           f"K = ({mH:.4g}×{gam['H+']:.4f})({mS_:.4g}×{gam['SO4-2']:.4f}) / ({mHS:.4g}×{gam['HSO4-']:.4f}) = {Kc:.5g}"]
-            W["s_balance"] = [f"m_S = {mHS:.4g} + {mS_:.4g} = {mHS + mS_:.4g} mol/kg"]
+    pk, ma = [], []
+    for s_ in c["systems"]:
+        for k, (p25, dh, pt) in enumerate(zip(s_["pK25"], s_["dH"], s_["pK_T"]), 1):
+            pk.append(f"{s_['name']} step {k}: pK({T:.2f} °C) = {p25} + ({dh:g}×1000)/(8.3145×ln10) × (1/{TK:.2f} − 1/298.15) = {pt:.4f}")
+        tot = s_["total"]
+        ma.append(f"{s_['name']} (total {tot:.4g} mol/kg): " + ", ".join(f"{i} {m.get(i, 0):.4g} ({100 * m.get(i, 0) / tot:.1f}%)" for i in s_["ids"]))
+    pl = []
+    for s_ in c["systems"]:
+        for p in s_.get("polymers", []):
+            ref = s_["polymer_ref"]
+            pl.append(f"{p['id']}: log β = {p['logb']:g} (n = {p['n']}, h = {p['h']});  m = {m.get(p['id'], 0):.4g} mol/kg")
+    if pl:
+        W["polymer"] = pl
+    if "ion_pair" in N:
+        from solver import ION_PAIR, log_K_pair
+        W["ion_pair"] = [f"{p}: log K({T:.1f} °C) = {log_K_pair(i, T):.3f};  m = {m[p]:.4g} mol/kg" for i, p in ION_PAIR.items() if m.get(p, 0) > 0]
+    W["pka"] = pk or ["No weak acids present."]
+    W["mass_action"] = ma or ["No weak acids present."]
 
     zt = sorted(((z[i] * m[i], i) for i in m if z.get(i, 0) and m[i] > 1e-12), key=lambda p: -abs(p[0]))
     total = sum(v for v, _ in zt)
@@ -601,15 +599,16 @@ def report_text(res, beaker, refs_dict):
     if res.get("pH_total") is not None:
         L.append(f"  pH total scale: {res['pH_total']:.3f}")
     L += [f"  Conductivity: {res['kappa_mScm']:.4g} mS/cm", f"  Ionic strength: {res['I']:.4g} mol/kg water ({res['I_molar']:.4g} mol/L)",
-          f"  Activity model: {res['model']}   Confidence: {res['confidence']} ({res['conf_note']})", "",
+          f"  Activity model: {res['model']}   Confidence: {res['confidence']} {res['conf_note']}", "",
           "SPECIES", f"  {'species':10s} {'charge':>6s} {'mol/L':>12s} {'mol/kg water':>14s} {'mg/L':>13s} {'gamma':>8s}"]
     for r in res["species"]:
         L.append(f"  {r['species']:10s} {r['charge']:6d} {r['mol/L']:12.4e} {r['mol/kg water']:14.4e} {r['mass conc. (mg/L)']:13.4e} {r['activity coeff.']:8.3f}")
     if res["warnings"]:
         L += ["", "WARNINGS"] + [f"  - {w}" for w in res["warnings"]]
-    L += ["", "EQUATIONS (simplest first; indented equations feed the one above)", "", to_text(N, roots), "REFERENCES"]
-    for k in res["refs"]:
+    L += ["", "EQUATIONS (simplest first; indented equations feed the one above)", "", to_text(N, roots), "REFERENCES (sources used for this result)"]
+    for k, what in res["uses"]:
         r = refs_dict[k]
         L.append(f"  [{k}] {r['cite']}" + (f" doi:{r['doi']}" if r["doi"] else ""))
-        L.append(f"      Used for: {r['used_for']}")
+        L.append("      Supplied: " + "; ".join(what))
+    L += ["", "METHODS WRITTEN FOR THIS APP"] + [f"  {n}: {t}" for n, t in res["methods"]]
     return "\n".join(L)

@@ -3,11 +3,8 @@
 build(res, beaker) -> [{key, level, title, text, node}]; node is the equation (equations.py key) the note is about, or None.
 Levels: 'warning' = the numbers may be noticeably off; 'info' = good to know.
 """
-from collections import OrderedDict
-
 ORDER = ["density", "ionic_strength", "conductivity", "lambda0", "gamma", "pka", "polymer", "charge_balance", "pH", "mixing", "binary",
-         "heat", "temperature"]
-SULF = "sulfuric acid (2nd step)"
+         "sit_eps", "heat", "temperature"]
 
 
 def _msg(key, level, title, text, node=None):
@@ -20,8 +17,7 @@ def build(res, beaker):
     out = []
     add = lambda *a: out.append(_msg(*a))
     sp = {r["species"]: r["mol/kg water"] for r in res["species"]}
-    I, T, vol, pitzer = res["I"], res["T"], res["volume_mL"], res["model"] == "Pitzer"
-    sulfate = beaker.acids.get(SULF, 0) > 0
+    I, T, vol = res["I"], res["T"], res["volume_mL"]
     seawater = bool(res.get("fill") and res["fill"]["S"] > 0)
 
     if vol > CAPACITY_mL:
@@ -30,27 +26,31 @@ def build(res, beaker):
         add("full", "info", "The beaker is over 80 % full", f"{vol:.0f} of {CAPACITY_mL:.0f} mL. Stirring may splash.", "density")
 
     # ---- activity model
-    if not pitzer and I > 0.5:
-        add("davies", "warning", "Ionic strength is high for this model",
-            f"The Davies equation is not reliable above about 0.5 mol/kg, and this solution is at {I:.2g} mol/kg. Activity coefficients, and so pH "
-            "and the acid-base species, are rough estimates.", "gamma")
-    if res.get("pitzer_T"):
-        add("pitzer_T", "info", "Simpler activity model used because of temperature",
-            f"The Pitzer model would suit this mixture, but its values apply at 20\u201330 \u00b0C and the solution is at {T:.1f} \u00b0C. "
-            "Davies is used instead.", "gamma")
-    if res.get("pitzer_error"):
-        add("pitzer_err", "warning", "Pitzer model did not solve", f"Davies is used instead ({res['pitzer_error']}).", "gamma")
-    if pitzer and I > 6:
-        add("pitzer_I", "warning", "Ionic strength is beyond the Pitzer range", f"The values were fitted up to 6 mol/kg; this solution is at {I:.2f} mol/kg.", "gamma")
-    if pitzer and sulfate and sp.get("H+", 0) > 1e-3:
-        add("h2so4", "warning", "Sulfuric acid activity is a little low",
-            "Between 0.1 and 1 mol/kg, this model's activity coefficient for sulfuric acid comes out about 6 to 8 % below handbook values. "
-            "That shifts pH by roughly 0.03.", "gamma")
-    if pitzer:
-        gone = [ids for kind, *ids in res.get("pitzer_missing", []) if all(sp.get(i, 0) > 1e-4 for i in ids)]
-        if gone:
-            add("psi", "info", "Some ion-interaction terms are taken as zero",
-                "No value is stored for these combinations: " + "; ".join(", ".join(g) for g in gone) + ". Their effect is usually small.", "mixing")
+    model = res["model"]
+    pl = lambda ps: "; ".join(f"{c} with {a}" for c, a, _ in ps[:6]) + ("; and others" if len(ps) > 6 else "")
+    if model == "Davies" and I > 0.5:
+        add("davies", "warning", "Ionic strength is too high for Davies",
+            f"Davies is not reliable above about 0.5 mol/kg, and this solution is at {I:.2g} mol/kg. Set the model to Automatic for a better estimate.", "gamma")
+    if model == "Pitzer" and I > 6:
+        add("pitzer_I", "warning", "Ionic strength is beyond the Pitzer range", f"Most constants were fitted up to 6 mol/kg or less; this solution is at {I:.2f} mol/kg.", "gamma")
+    if model == "SIT" and I > 3.5:
+        add("sit_I", "warning", "Ionic strength is high for SIT", f"SIT is most useful up to about 3.5 mol/kg; this solution is at {I:.2g} mol/kg.", "gamma")
+    if model != "Davies" and res["gap"] > 0.03:
+        k = {(c, a): kind for c, a, _, _, kind in res["calc"]["inter"]["pairs"]}
+        borrowed = [p for p in res["gap_pairs"] if k.get(p[:2]) == "similar"]
+        zero = [p for p in res["gap_pairs"] if k.get(p[:2]) == "none"]
+        txt = [f"About {res['gap']:.0%} of the ion interactions here have no {model} constant in this app."]
+        if borrowed:
+            txt.append("A similar ion's value is used for " + pl(borrowed) + ".")
+        if zero:
+            txt.append("The specific interaction is left out for " + pl(zero) + ".")
+        add("gap", "warning" if res["confidence"] in ("low", "unreliable") else "info", "Some ion constants are missing", " ".join(txt), "sit_eps" if model == "SIT" else "binary")
+    if model == "Pitzer" and res["lone"] and res["gap"] <= 0.03:
+        add("lone", "info", "One acid is treated approximately", "This app has no Pitzer constants for " + ", ".join(res["lone"]) +
+            ". It is a small part of the solution, so its activity uses only the long-range part of the model. This affects the pH slightly.", "binary")
+    if model != "Davies" and abs(T - 25) > 10:
+        add("model_T", "info", "Interaction constants are for 25 \u00b0C",
+            f"The solution is at {T:.1f} \u00b0C. The long-range part of the model is adjusted for temperature, but the constants for individual ions are not.", "gamma")
     if seawater:
         add("sw_alk", "warning", "This seawater has no alkalinity",
             "The fill contains the major sea salts but no carbonate or borate, so it starts near pH 7 instead of about 8. Add sodium bicarbonate "
@@ -63,8 +63,8 @@ def build(res, beaker):
     # ---- chemistry that is not modelled
     if res["calc"].get("systems") and any(s.get("polymers") for s in res["calc"]["systems"]) and beaker.acids.get("molybdate", 0) > 0:
         add("mo", "info", "Limits of the molybdate model",
-            "Species with 1 and 7 Mo atoms are included; larger ones that form in concentrated acid are not. The activity model is weak for ions with "
-            "charges of 5\u2212 and 6\u2212, so treat the split between the forms as indicative. Reduction and the blue color reaction are not modeled.",
+            "Species with 1 and 7 Mo atoms are included; larger ones that form in concentrated acid are not. No "
+            "activity model here has constants for ions with charges of 5\u2212 and 6\u2212, so treat the split between the forms as indicative. Reduction and the blue color reaction are not modeled.",
             "polymer")
     if sp.get("NH3", 0) > 1e-3:
         add("nh3", "info", "Ammonia can escape to the air", "Dissolved ammonia is volatile. A real open beaker would lose some, which lowers the pH over time. "

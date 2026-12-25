@@ -11,6 +11,7 @@ Roots are the quantities you read off the screen. They are sorted from simplest 
 (by how many feeder equations sit beneath them); feeders are indented under the equation that uses them.
 A feeder that was already shown under an earlier equation appears as a one-line pointer.
 """
+import co2_star
 import html
 
 
@@ -295,7 +296,7 @@ def build_tree(res):
              "alkalinity = m_Na + m_K + 2 (m_Mg + m_Ca + m_Sr) − m_Cl − m_Br − 2 m_SO4 − m_F"],
             [("x", "CO₂ in dry air", "mole fraction"), ("p_H2O", "water vapor pressure above seawater", "atm"), ("p_CO2, f_CO2", "partial pressure and fugacity of CO₂", "atm"),
              ("B, δ", "virial coefficients of CO₂ and of CO₂ in air", "cm³/mol"), ("K₀", "CO₂ solubility at the starting temperature and salinity", "mol/(kg atm)"),
-             ("m_CO2", "dissolved CO₂, shown as H2CO3", "mol/kg water"), ("total ions", "used in the alkalinity (free plus bound)", "mol/kg water")],
+             ("m_CO2", "dissolved CO₂, CO2*(aq)", "mol/kg water"), ("total ions", "used in the alkalinity (free plus bound)", "mol/kg water")],
             needs=[], note="Applied once, when the beaker is filled. No CO₂ is exchanged with the air after that.")
         N["totals"]["needs"] = list(N["totals"]["needs"]) + ["air_co2"]
     N["charge_balance"] = _N(
@@ -326,7 +327,24 @@ def build_tree(res):
 
     if res.get("adds"):
         _thermal(N, res, roots, pitzer)
+    star = co2_star.parts(res)
+    if star:
+        N["co2_star"] = _N(
+            "Components of dissolved CO₂",
+            "CO₂* is all the uncharged dissolved CO₂: CO₂(aq) plus true carbonic acid, H₂CO₃. The two are hard to tell apart, so the CO₂ solubility and "
+            "pKa1 are defined for their sum. Splitting it does not change the pH.",
+            ["[CO₂*] = [CO₂(aq)] + [H₂CO₃]", "K_D = [CO₂(aq)] / [H₂CO₃]", "[H₂CO₃] = [CO₂*] / (1 + K_D)"],
+            [("[CO₂*]", "uncharged dissolved CO₂ from the solver", "mol/kg"), ("K_D", "dehydration ratio at the beaker temperature", "—")], needs=[],
+            note="K_D was measured in 0.65 molal NaCl from 15 to 32.5 °C. It is held at the nearest value outside that range, and is approximate at other salt levels.")
+        N["mass_action"]["needs"] = list(N["mass_action"]["needs"]) + ["co2_star"]
     _worked(N, res, pitzer)
+    for n in N.values():                       # show the solver's id for CO2* the way the species table does
+        if isinstance(n.get("worked"), list):
+            n["worked"] = [x.replace("H2CO3", "CO2*(aq)") for x in n["worked"]]
+    if star:
+        k, t, x = star["KD"], star["total"], star["rows"][1]["mol/kg water"]
+        N["co2_star"]["worked"] = [f"K_D({res['T']:.1f} °C) = {k:.0f}" + ("   (nearest measured temperature)" if star["outside"] else ""),
+                                   f"[H₂CO₃] = {t:.4g} / (1 + {k:.0f}) = {x:.4g} mol/kg", f"[CO₂(aq)] = {t:.4g} − {x:.4g} = {t - x:.4g} mol/kg"]
 
     def size(i, seen=None):
         seen = set() if seen is None else seen
@@ -607,7 +625,7 @@ def to_text(N, roots):
 
 def show_id(i):
     """Species name as shown in tables."""
-    return {"H2BO3-": "B(OH)4-", "H3BO3": "B(OH)3"}.get(i, i)
+    return {"H2BO3-": "B(OH)4-", "H3BO3": "B(OH)3", "H2CO3": "CO2*(aq)"}.get(i, i)
 
 
 def report_text(res, beaker, refs_dict):
@@ -627,6 +645,10 @@ def report_text(res, beaker, refs_dict):
           "SPECIES", f"  {'species':10s} {'charge':>6s} {'mol/L':>12s} {'mol/kg water':>14s} {'mg/L':>13s} {'gamma':>8s}"]
     for r in res["species"]:
         L.append(f"  {show_id(r['species']):10s} {r['charge']:6d} {r['mol/L']:12.4e} {r['mol/kg water']:14.4e} {r['mass conc. (mg/L)']:13.4e} {r['activity coeff.']:8.3f}")
+    star = co2_star.parts(res)
+    if star:
+        L += ["", "COMPONENTS OF CO2*(aq) (already counted in the row above)"]
+        L += [f"  {x['component']:28s} {x['mol/L']:12.4e} mol/L {x['mol/kg water']:12.4e} mol/kg water {x['mass conc. (mg/L)']:12.4e} mg/L" for x in star["rows"]]
     if res["warnings"]:
         L += ["", "WARNINGS"] + [f"  - {w}" for w in res["warnings"]]
     L += ["", "EQUATIONS (simplest first; indented equations feed the one above)", "", to_text(N, roots), "REFERENCES (sources used for this result)"]

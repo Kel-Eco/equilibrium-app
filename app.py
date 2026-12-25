@@ -12,6 +12,7 @@ import time
 from ui_svg import D as ANIM_SECONDS
 from references import REFERENCES, used
 import air_co2
+import co2_star
 import pss78
 import datadir
 import math
@@ -94,7 +95,7 @@ def fmt_mg(x):
 
 def node_for_cell(species, column, N):
     if column == "species":
-        return {"H+": "pH", "OH-": "kw"}.get(species) or ("mass_action" if "mass_action" in N else "charge_balance")
+        return {"H+": "pH", "OH-": "kw", "H2CO3": "co2_star"}.get(species) or ("mass_action" if "mass_action" in N else "charge_balance")
     if column == "mol/kg water":
         return "mass_action" if "mass_action" in N else "charge_balance"
     return COLUMN_NODE.get(column)
@@ -368,6 +369,14 @@ def main():
                     node = node_for_cell(r["species"][cell[0]]["species"], cell[1], N)
                     if node:
                         st.session_state.eq_focus, st.session_state.eq_from = node, "value"
+            star = co2_star.parts(r)
+            if star:
+                with st.expander("CO\u2082* components: CO\u2082(aq) and H\u2082CO\u2083"):
+                    st.dataframe(pd.DataFrame(star["rows"]).style.format({"share of CO2*": "{:.2%}", "mol/L": "{:.4g}", "mol/kg water": "{:.4g}",
+                                 "mass conc. (mg/L)": "{:.4g}"}), hide_index=True, width="stretch")
+                    st.caption("These two add up to the CO2*(aq) row above, so do not count them again. The split does not affect the pH.")
+                    if st.button("\u0192 Show the equation", key="eqb_star"):
+                        st.session_state.eq_focus, st.session_state.eq_from = "co2_star", "value"
         with left:
             st.subheader("Warnings and Messages")
             if delay:
@@ -408,7 +417,7 @@ def main():
                 for k, what in r["uses"]:
                     ref = REFERENCES[k]
                     doi = f" https://doi.org/{ref['doi']}" if ref["doi"] else ""
-                    st.markdown(f"**[{k}]** {ref['cite']}{doi}  \n*Supplied:* " + "; ".join(what).replace("+", "\\+") + ".")
+                    st.markdown(f"**[{k}]** {ref['cite']}{doi}  \n*Supplied:* " + "; ".join(what).replace("+", "\\+").replace("*", "\\*") + ".")
                 st.markdown("**Methods written for this app**")
                 for name, text in r["methods"]:
                     st.markdown(f"**{name}.** {text}")

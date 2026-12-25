@@ -202,6 +202,10 @@ REFERENCES = {
     "WeissPrice1980": dict(
         cite="Weiss, R.F. and Price, B.A. (1980) Nitrous oxide solubility in water and seawater. Mar. Chem. 8, 347-359. Equation read from later software that cites it.",
         doi="", status="implemented", used_for="Water vapour pressure above seawater."),
+    "SoliByrne2002": dict(
+        cite="Soli, A.L. and Byrne, R.H. (2002) CO2 system hydration and dehydration kinetics and the equilibrium CO2/H2CO3 ratio in aqueous NaCl "
+             "solution. Mar. Chem. 78(2-3), 65-73. Ratios read from the abstract.",
+        doi="10.1016/S0304-4203(02)00010-5", status="implemented", used_for="Split of CO2* into CO2(aq) and H2CO3."),
     "NOAACO2": dict(
         cite="NOAA Global Monitoring Laboratory. Trends in atmospheric carbon dioxide: global monthly mean, 425.14 ppm for September 2026. gml.noaa.gov/ccgg/trends/global.html",
         doi="", status="implemented", used_for="Default CO2 content of the air."),
@@ -216,6 +220,8 @@ def used(res, beaker, cores):
     out, methods = {}, []
 
     def add(key, what):
+        if key != "SoliByrne2002":
+            what = what.replace("H2CO3", "CO2*")
         if key in REFERENCES and what not in out.setdefault(key, []):
             out[key].append(what)
     L, S = beaker.locker.data, beaker.store.data
@@ -262,6 +268,8 @@ def used(res, beaker, cores):
         add("Plummer1988", "MgCO3 ion pair")
     if sp.get("CaCO3", 0) > 0:
         add("PlummerBusenberg1982", "CaCO3 ion pair")
+    if sp.get("H2CO3", 0) > 0:
+        add("SoliByrne2002", "split of CO2* into CO2(aq) and H2CO3")
     k = {i: (S["ions"][i]["lambda0"] or 0) * m for i, m in sp.items() if i in S["ions"]}
     tk = sum(k.values()) or 1
     for i, v in sorted(k.items(), key=lambda kv: -kv[1]):

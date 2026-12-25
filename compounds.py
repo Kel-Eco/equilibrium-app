@@ -99,6 +99,8 @@ def species_mass(ion_id):
     """Molar mass (g/mol) of an ion or neutral species id such as 'Na+', 'SO4-2', 'H3Cit'."""
     if ion_id == "H2BO3-":
         ion_id = "BO4H4-"                 # the tetrahydroxy ion, B(OH)4-: H2BO3- plus one water
+    if ion_id == "H2CO3":
+        ion_id = "CO2"                    # this id stands for CO2*, nearly all of it CO2(aq); see co2_star.py
     f = re.sub(r"[+-]\d*$", "", ion_id)
     for a, b in (("TrisH", "C4H12NO3"), ("Tris", "C4H11NO3"), ("Cit", "C6H5O7"), ("Ox", "C2O4"),
                  ("Tart", "C4H4O6"), ("Asc", "C6H6O6"), ("Phth", "C8H4O4")):

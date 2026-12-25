@@ -291,7 +291,7 @@ def main():
             else:
                 m2.metric("Conductivity (\u00b5S/cm)", f"{r['kappa_mScm']*1000:.2f}")
             m3.metric("Temperature (\u00b0C)", f"{r['T']:.2f}", delta=(f"{r['dT_total']:+.2f} \u00b0C" if r["adds"] else None), delta_color="off")
-            m4.metric("Ionic strength (mol/kg)", f"{r['I']:.4g}")
+            m4.metric("Ionic str. (mol/kg)", f"{r['I']:.4g}")
             m5.metric("Volume (mL)", f"{r['volume_mL']:.0f}")
             m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}")
             for col, key in ((m1, "pH"), (m2, "kappa"), (m3, "T"), (m4, "I"), (m5, "V"), (m6, "rho")):

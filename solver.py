@@ -494,12 +494,12 @@ class Beaker:
                 continue
             c_i = v * w_kg / (self.volume_mL() / 1000.0)
             try:
-                dens_i = c_i * species_mass(i)
+                mass_i = c_i * species_mass(i)        # g/L
             except Exception:
-                dens_i = float("nan")
+                mass_i = float("nan")
             rows.append({"species": i, "charge": res["charges"].get(i, 0), "mol/L": c_i, "mol/kg water": v,
-                         "density (g/mL)": dens_i / 1000.0, "activity coeff.": res["gamma"].get(i, 1.0)})
-        out = {"pH": res["pH"], "pH_total": res.get("pH_total") if self.acids.get(SW_SALT, 0) > 0 else None, "I": I, "kappa_mScm": kappa, "kappa_raw": kappa_raw,
+                         "mass conc. (mg/L)": mass_i * 1000.0, "activity coeff.": res["gamma"].get(i, 1.0)})
+        out = {"pH": res["pH"], "pH_total": res.get("pH_total") if self.acids.get(SW_SALT, 0) > 0 else None, "I": I, "I_molar": I * w_kg / (vol / 1000.0), "kappa_mScm": kappa, "kappa_raw": kappa_raw,
                "volume_mL": vol, "density": dens, "model": res["model"], "confidence": conf, "conf_note": conf_note,
                "species": rows, "pitzer_error": pitzer_error, "pitzer_T": pitzer_T, "pitzer_missing": res.get("missing", []), "trace": list(res["trace"]),
                "refs": list(dict.fromkeys(refs)), "T": self.T,

@@ -99,8 +99,8 @@ def build_tree(res):
         "Ionic strength",
         "Measures how crowded the solution is with charge. Activity coefficients are functions of it, so it is "
         "needed before activities (and pH) can be found. It is iterated together with the species amounts.",
-        ["I = ½ Σ m_i z_i²"],
-        [("I", "ionic strength", "mol/kg"), ("m_i", "molality of ion i", "mol/kg"), ("z_i", "charge of ion i", "—")],
+        ["I = ½ Σ m_i z_i²", "I (mol/L) = I × w / V"],
+        [("I", "ionic strength", "mol/kg water"), ("w / V", "kg of water per litre of solution", "kg/L"), ("m_i", "molality of ion i", "mol/kg"), ("z_i", "charge of ion i", "—")],
         value=_tv(tr, "Ionic strength"))
 
     N["kw"] = _N(
@@ -115,11 +115,14 @@ def build_tree(res):
     N["conc"] = _N(
         "Species concentrations",
         "Converts each species from mol per kg of water to mol per litre of solution, the units used for "
-        "conductivity and most lab work.",
-        ["c_i = m_i × w / V"],
+        "conductivity and most lab work, and to mg per litre, the usual unit in water analysis.",
+        ["c_i = m_i × w / V", "mass conc._i = c_i × M_i × 1000"],
         [("c_i", "molarity of species i", "mol/L"), ("m_i", "molality of species i", "mol/kg"),
-         ("w", "kg of water", "kg"), ("V", "solution volume", "L")],
-        needs=["density", "charge_balance"])
+         ("w", "kg of water", "kg"), ("V", "solution volume", "L"),
+         ("mass conc._i", "mass of species i per litre of solution", "mg/L"), ("M_i", "molar mass of the whole species", "g/mol")],
+        needs=["density", "charge_balance"],
+        note="Mass concentration is for the whole species, so phosphate is as PO₄, not as P. It is not the amount by which the species "
+             "raises the solution density, because dissolved ions also displace some water.")
 
     N["lambda0"] = _N(
         "Limiting ionic conductivities",
@@ -394,7 +397,8 @@ def _worked(N, res, pitzer):
     terms = [(0.5 * m[i] * z.get(i, 0) ** 2, i) for i in m if z.get(i, 0) and m[i] > 1e-12]
     top, rest = _top(terms)
     W["ionic_strength"] = ["I = ½ [ " + " + ".join(f"{m[i]:.4g}×({z[i]:+d})²" for _, i in top)
-                           + (f" + {rest} smaller terms" if rest else "") + f" ] = {I:.4g} mol/kg"]
+                           + (f" + {rest} smaller terms" if rest else "") + f" ] = {I:.4g} mol/kg",
+                           f"I (mol/L) = {I:.4g} × {res['water_kg']:.4g} / {res['volume_mL'] / 1000:.5g} = {res['I_molar']:.4g} mol/L"]
 
     a_, b_, c_ = 4470.99 / TK, -6.0875, 0.01706 * TK
     pKw = a_ + b_ + c_
@@ -405,7 +409,9 @@ def _worked(N, res, pitzer):
 
     conc = c["conc"]
     tc, rest = _top([(conc[i], i) for i in conc])
-    W["conc"] = [f"c({i}) = {m[i]:.4g} mol/kg × {w:.4g} kg / {V / 1000:.5g} L = {v:.4g} mol/L" for v, i in tc]
+    mg = {r["species"]: r["mass conc. (mg/L)"] for r in res["species"]}
+    W["conc"] = [f"c({i}) = {m[i]:.4g} mol/kg × {w:.4g} kg / {V / 1000:.5g} L = {v:.4g} mol/L"
+                 + (f"  →  × {mg[i] / v / 1000:.2f} g/mol × 1000 = {mg[i]:.4g} mg/L" if v > 0 and mg.get(i, math.nan) == mg.get(i) else "") for v, i in tc]
     if rest:
         W["conc"].append(f"(+ {rest} smaller species)")
 
@@ -594,11 +600,11 @@ def report_text(res, beaker, refs_dict):
     L += ["", "RESULTS", f"  pH (-log a_H): {res['pH']:.3f}"]
     if res.get("pH_total") is not None:
         L.append(f"  pH total scale: {res['pH_total']:.3f}")
-    L += [f"  Conductivity: {res['kappa_mScm']:.4g} mS/cm", f"  Ionic strength: {res['I']:.4g} mol/kg",
+    L += [f"  Conductivity: {res['kappa_mScm']:.4g} mS/cm", f"  Ionic strength: {res['I']:.4g} mol/kg water ({res['I_molar']:.4g} mol/L)",
           f"  Activity model: {res['model']}   Confidence: {res['confidence']} ({res['conf_note']})", "",
-          "SPECIES", f"  {'species':10s} {'charge':>6s} {'mol/L':>12s} {'mol/kg water':>14s} {'density g/mL':>13s} {'gamma':>8s}"]
+          "SPECIES", f"  {'species':10s} {'charge':>6s} {'mol/L':>12s} {'mol/kg water':>14s} {'mg/L':>13s} {'gamma':>8s}"]
     for r in res["species"]:
-        L.append(f"  {r['species']:10s} {r['charge']:6d} {r['mol/L']:12.4e} {r['mol/kg water']:14.4e} {r['density (g/mL)']:13.4e} {r['activity coeff.']:8.3f}")
+        L.append(f"  {r['species']:10s} {r['charge']:6d} {r['mol/L']:12.4e} {r['mol/kg water']:14.4e} {r['mass conc. (mg/L)']:13.4e} {r['activity coeff.']:8.3f}")
     if res["warnings"]:
         L += ["", "WARNINGS"] + [f"  - {w}" for w in res["warnings"]]
     L += ["", "EQUATIONS (simplest first; indented equations feed the one above)", "", to_text(N, roots), "REFERENCES"]

@@ -13,6 +13,7 @@ from ui_svg import D as ANIM_SECONDS
 from references import REFERENCES
 import pss78
 import datadir
+import math
 import sys
 import safety
 import backup
@@ -72,8 +73,20 @@ def show_equation(N, node, key):
 
 
 # which equation explains which table column / metric
-COLUMN_NODE = {"charge": "charge_balance", "mol/L": "conc", "density (g/mL)": "conc", "activity coeff.": "gamma"}
+COLUMN_NODE = {"charge": "charge_balance", "mol/L": "conc", "mass conc. (mg/L)": "conc", "activity coeff.": "gamma"}
+PH_HELP = ("pH is defined from the activity of H\u207a, using mol per kg of water: pH = \u2212log\u2081\u2080(m \u00d7 \u03b3). Mol/kg does not change when the "
+           "solution warms and expands, and the activity models are fitted in it. Working in mol/L, with the activity coefficient converted to match, "
+           "changes pH by only about 0.001 at 25 \u00b0C.")
 METRIC_NODE = {"pH": "pH", "kappa": "conductivity", "T": "temperature", "I": "ionic_strength", "V": "density", "rho": "density"}
+
+
+def fmt_mg(x):
+    """mg/L with 4 significant figures, plain digits in the everyday range."""
+    if x != x:
+        return "\u2014"
+    if x == 0 or not 1e-3 <= abs(x) < 1e7:
+        return f"{x:.3g}"
+    return f"{x:,.{max(0, 3 - math.floor(math.log10(abs(x))))}f}"
 
 
 def node_for_cell(species, column, N):
@@ -272,7 +285,7 @@ def main():
                         f"{r['model']} model \u00b7 confidence: {r['confidence']}</span> &nbsp; {r['conf_note']}", unsafe_allow_html=True)
             m1, m2, m3 = st.columns(3)
             m4, m5, m6 = st.columns(3)
-            m1.metric("pH (\u2212log a\u2095)", f"{r['pH']:.2f}")
+            m1.metric("pH (\u2212log a\u2095)", f"{r['pH']:.2f}", help=PH_HELP)
             if r["kappa_mScm"] >= 0.01:
                 m2.metric("Conductivity (mS/cm)", f"{r['kappa_mScm']:.3f}")
             else:
@@ -284,7 +297,8 @@ def main():
             for col, key in ((m1, "pH"), (m2, "kappa"), (m3, "T"), (m4, "I"), (m5, "V"), (m6, "rho")):
                 if col.button("\u0192 equation", key=f"eqb_{key}", help="Show the equation behind this value"):
                     st.session_state.eq_focus, st.session_state.eq_from = METRIC_NODE[key], "value"
-            extra = [f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}."] if r.get("pH_total") is not None else []
+            extra = [f"Ionic strength per litre of solution: {r['I_molar']:.4g} mol/L."]
+            extra += [f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}."] if r.get("pH_total") is not None else []
             if "davies_compare" in r:
                 extra.append(f"For comparison, Davies alone gives pH {r['davies_compare']['pH']:.2f}.")
             if extra:
@@ -296,9 +310,9 @@ def main():
         with right:
             focus_slot = st.container()
             st.subheader("Species")
-            st.caption("Click a value to see its equation. Density here is each species' mass per mL of solution.")
+            st.caption("Click a value to see its equation. Mass concentration is for the whole ion: phosphate is as PO\u2084, not as P.")
             df = pd.DataFrame(r["species"])
-            ev = st.dataframe(df.style.format({"mol/L": "{:.4g}", "mol/kg water": "{:.4g}", "density (g/mL)": "{:.4g}", "activity coeff.": "{:.3f}"}),
+            ev = st.dataframe(df.style.format({"mol/L": "{:.4g}", "mol/kg water": "{:.4g}", "mass conc. (mg/L)": fmt_mg, "activity coeff.": "{:.3f}"}),
                               hide_index=True, width='stretch', on_select="rerun", selection_mode="single-cell", key="species_tbl")
             try:
                 cells = list(ev.selection.cells) if ev is not None else []

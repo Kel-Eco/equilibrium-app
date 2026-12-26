@@ -332,7 +332,7 @@ def main():
                         f"{r['model']} model \u00b7 confidence: {r['confidence']}</span> &nbsp; {r['conf_note']}", unsafe_allow_html=True)
             ocean = (r.get("fill") or {}).get("S", 0) > 0
             if ocean:
-                st.segmented_control("pH scale", ph_scales.SCALES, default="Total", key="ph_scale", help=SCALE_HELP)
+                st.segmented_control("pH scale", ph_scales.SCALES, default="Total", required=True, key="ph_scale", help=SCALE_HELP)
             scale = scale_for(r)
             m1, m2, m3 = st.columns(3)
             m4, m5, m6 = st.columns(3)
@@ -355,7 +355,7 @@ def main():
                 extra.insert(0, f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}.")
             if extra:
                 st.caption(" ".join(extra))
-            st.segmented_control("Activity model", ["Automatic", "Pitzer", "SIT", "Davies"], default="Automatic", key="model_sel", help=MODEL_HELP)
+            st.segmented_control("Activity model", ["Automatic", "Pitzer", "SIT", "Davies"], default="Automatic", required=True, key="model_sel", help=MODEL_HELP)
             st.toggle("Compare the three models", key="model_cmp")
             if comp:
                 ions = [x["species"] for x in r["species"] if x["charge"] != 0][:4]

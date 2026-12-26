@@ -10,6 +10,7 @@ from ui_svg import beaker_svg
 from datetime import datetime
 import time
 from ui_svg import D as ANIM_SECONDS
+import temp_graph
 from references import REFERENCES, used
 import air_co2
 import co2_star
@@ -85,6 +86,7 @@ SCALE_HELP = ("Total is the standard scale in oceanography: free H\u207a plus H\
               "These are four ways to report the same solution.")
 MODEL_HELP = ("How the app corrects for ions affecting each other. Automatic uses Davies in dilute solutions, Pitzer when published constants cover the main "
               "ions, and SIT otherwise. It chooses again after every addition. Pick a model to keep it fixed.")
+SEALED, OPEN = "Sealed", "Open to air"
 METRIC_NODE = {"pH": "pH", "kappa": "conductivity", "T": "temperature", "I": "ionic_strength", "V": "density", "rho": "density"}
 
 
@@ -128,6 +130,41 @@ def switch_note(b, r):
         part = "The earlier model cannot solve this mixture."
     return {"key": "switch", "level": "info", "title": f"Model changed from {prev['model']} to {r['model']}",
             "text": f"This happened because {r['why']}. {part}", "node": "gamma"}
+
+
+def set_heat(b):
+    """The temperature box on the hot plate changed."""
+    T = st.session_state.heat_T
+    if T is not None and abs(T - b.T) > 0.004:
+        try:
+            b.set_temperature(T)
+            st.session_state.plate_error = None
+        except (ValueError, RuntimeError) as e:
+            st.session_state.plate_error = str(e)
+
+
+def set_lid(b):
+    """The Sealed / Open switch or the air CO2 box changed."""
+    try:
+        b.set_air(st.session_state.lid == OPEN, st.session_state.get("air_ppm"))
+        st.session_state.plate_error = None
+    except (ValueError, RuntimeError) as e:
+        st.session_state.plate_error = str(e)
+
+
+def plate_controls(b):
+    """Hot plate temperature and lid, under the beaker. The boxes always show the beaker's own state, so Undo moves them too."""
+    st.session_state.heat_T = round(b.T, 2)
+    st.number_input("Hot plate temperature (\u00b0C)", 0.0, max(50.0, math.ceil(b.T)), step=1.0, format="%.2f", key="heat_T", on_change=set_heat, args=(b,),
+                    help="Heats or cools the whole solution to this temperature. Type a value, or use the buttons to change it by 1 \u00b0C. Undo last reverses it.")
+    st.session_state.lid = OPEN if b.open_air else SEALED
+    st.segmented_control("Beaker", [SEALED, OPEN], required=True, key="lid", on_change=set_lid, args=(b,),
+                         help="Sealed: no CO\u2082 moves in or out. Open to air: dissolved CO\u2082 is matched to the air after every change, which would take hours to days in a real beaker.")
+    if b.open_air:
+        st.session_state.air_ppm = float(b.air_ppm)
+        st.number_input("CO\u2082 in the air above the beaker (ppm)", 100.0, 10000.0, step=5.0, key="air_ppm", on_change=set_lid, args=(b,))
+    if st.session_state.get("plate_error"):
+        st.error(st.session_state.pop("plate_error"))
 
 
 def run_add(b, fn):
@@ -175,8 +212,10 @@ def main():
                 ppm = st.number_input("CO\u2082 in the air (ppm)", 100.0, 10000.0, air_co2.AIR_PPM, 5.0,
                                       help="Outdoor air averaged about 425 ppm in 2026. Indoor air is often higher, which lowers the pH.")
             st.write(f"Salinity {S:.2f}  →  {pss78.conductivity(S, T):.3f} mS/cm (PSS-78)")
+        show_anim = st.checkbox("Show animations", value=True)
         if st.button("Fill beaker", type="primary", width='stretch'):
             try:
+                st.session_state.prev_result = None
                 b.fill({"Deionized water": "DI", "Natural seawater": "natural"}.get(kind, "seawater"), vol, S, T_C=T, co2_ppm=ppm)
                 st.rerun()
             except ValueError as e:
@@ -207,7 +246,6 @@ def main():
             form = st.radio("The liquid is", opts[::-1] if len(opts) > 1 else opts)
             if form.startswith("Stock"):
                 molarity = st.number_input("Stock molarity (mol/L of the formula)", 0.0001, 50.0, 1.0, 0.1, format="%.4f")
-        show_anim = st.checkbox("Show animation", value=True)
         c1, c2 = st.columns(2)
         empty = b.water_g <= 0
         if empty:
@@ -296,14 +334,15 @@ def main():
     # ---------------------------------------------------------------- main: three matching rows
     la = b.last_add
     anim = la if (show_anim and la and la["id"] != st.session_state.get("anim_done")) else None
-    delay = bool(anim and st.session_state.get("prev_result"))
+    filling = bool(anim and anim["kind"] == "fill")
+    delay = filling or bool(anim and anim["kind"] in ("solid", "liquid") and st.session_state.get("prev_result"))
     if la:
         st.session_state.anim_done = la["id"]          # play each addition's animation once
     r = None
     b.model_choice = {"Automatic": "auto"}.get(st.session_state.get("model_sel") or "Automatic", st.session_state.get("model_sel"))
     if b.water_g > 0:
         try:
-            r = st.session_state.prev_result if delay else b.result()
+            r = None if filling else st.session_state.prev_result if delay else b.result()
         except Exception as e:
             st.error(f"Could not solve this composition: {e}")
     comp = None
@@ -320,11 +359,15 @@ def main():
     # row 1: beaker | headline numbers
     left, right = st.columns(WIDTHS)
     with left:
-        svg = beaker_svg(b.volume_mL(), (b.fill_info or {}).get("S", 0.0), b.T, b.T0, CAPACITY_mL, anim, stirring=b.water_g > 0)
+        svg = beaker_svg(b.volume_mL(), (b.fill_info or {}).get("S", 0.0), b.T, b.T_ref, CAPACITY_mL, anim, stirring=b.water_g > 0, sealed=not b.open_air)
         st.markdown("\n".join(l for l in svg.splitlines() if l.strip()), unsafe_allow_html=True)   # a blank line would end the HTML block
+        if b.water_g > 0:
+            plate_controls(b)
     with right:
         if b.water_g <= 0:
             st.info("The beaker is empty. Use step 1 in the sidebar to fill it with deionized water or seawater; the results appear here once there is a solution.")
+        if filling:
+            st.info("Filling the beaker\u2026 the results appear when the pour is finished.")
         if r:
             if delay:
                 st.info("Adding and mixing\u2026 the results update when the addition is finished.")
@@ -337,15 +380,18 @@ def main():
             scale = scale_for(r)
             m1, m2, m3 = st.columns(3)
             m4, m5, m6 = st.columns(3)
-            m1.metric(ph_scales.LABEL[scale], f"{r['ph_scales'][scale]:.2f}", help=SCALE_HELP if ocean else PH_HELP)
-            if r["kappa_mScm"] >= 0.01:
-                m2.metric("Conductivity (mS/cm)", f"{r['kappa_mScm']:.3f}")
-            else:
-                m2.metric("Conductivity (\u00b5S/cm)", f"{r['kappa_mScm']*1000:.2f}")
-            m3.metric("Temperature (\u00b0C)", f"{r['T']:.2f}", delta=(f"{r['dT_total']:+.2f} \u00b0C" if r["adds"] else None), delta_color="off")
-            m4.metric("Ionic str. (mol/kg)", f"{r['I']:.4g}")
-            m5.metric("Volume (mL)", f"{r['volume_mL']:.0f}")
-            m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}")
+            was = (b.last_change or {}).get("res") if not delay else None
+            ch = lambda f, spec: None if not was else (lambda d: f"{d:{spec}}" if float(f"{d:{spec}}") else "no change")(f(r) - f(was))
+            tag = dict(delta_color="off", delta_arrow="off")
+            m1.metric(ph_scales.LABEL[scale], f"{r['ph_scales'][scale]:.2f}", delta=ch(lambda x: x["ph_scales"][scale], "+.3f"), help=SCALE_HELP if ocean else PH_HELP, **tag)
+            unit, k = ("mS/cm", 1) if r["kappa_mScm"] >= 0.01 else ("\u00b5S/cm", 1000)
+            m2.metric(f"Conductivity ({unit})", f"{r['kappa_mScm'] * k:{'.3f' if k == 1 else '.2f'}}", delta=ch(lambda x: x["kappa_mScm"] * k, "+.3f"), **tag)
+            m3.metric("Temperature (\u00b0C)", f"{r['T']:.2f}", delta=ch(lambda x: x["T"], "+.2f") if was else (f"{r['dT_total']:+.2f} from mixing" if len(r["adds"]) > r["heat_from"] else None), **tag)
+            m4.metric("Ionic str. (mol/kg)", f"{r['I']:.4g}", delta=ch(lambda x: x["I"], "+.4f"), **tag)
+            m5.metric("Volume (mL)", f"{r['volume_mL']:.0f}", delta=ch(lambda x: x["volume_mL"], "+.1f"), **tag)
+            m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}", delta=ch(lambda x: x["density_g_mL"], "+.4f"), **tag)
+            if was:
+                st.caption(f"The small numbers are the change {b.last_change['label']}.")
             for col, key in ((m1, "pH"), (m2, "kappa"), (m3, "T"), (m4, "I"), (m5, "V"), (m6, "rho")):
                 if col.button("\u0192 equation", key=f"eqb_{key}", help="Show the equation behind this value"):
                     st.session_state.eq_focus, st.session_state.eq_from = ph_scales.NODE[scale] if key == "pH" else METRIC_NODE[key], "value"
@@ -356,6 +402,7 @@ def main():
                 extra.insert(0, f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}.")
             if extra:
                 st.caption(" ".join(extra))
+            temp_graph.show(b, r, scale)
             st.segmented_control("Activity model", ["Automatic", "Pitzer", "SIT", "Davies"], default="Automatic", required=True, key="model_sel", help=MODEL_HELP)
             st.toggle("Compare the three models", key="model_cmp")
             if comp:

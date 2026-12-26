@@ -10,5 +10,7 @@ not listed there was entered from memory and must be checked before research use
 
 On a hosted server each visit has its own private copy of the lockers. Visitors keep their work with the backup file.
 
+Heating, cooling and the sealed/open lid are in `solver.py` (`set_temperature`, `set_air`); the temperature graph is `temp_graph.py`.
+
 Activity models (`activity.py`): Davies below 0.1 mol/kg, Pitzer when constants cover the main ions, otherwise SIT. The choice is
 made again after every addition and can be fixed by hand. Interaction constants and their sources are in `ion_interactions.py`.

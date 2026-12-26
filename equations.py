@@ -149,7 +149,7 @@ def build_tree(res):
     cond_leg = [("κ", "conductivity", "mS/cm"), ("t", "temperature", "°C"),
                 ("0.02", "approximate temperature coefficient per °C", "1/°C")]
     if seawater:
-        cond_leg.append(("f_cal", "factor that makes the model match PSS-78 for the starting fill", "—"))
+        cond_leg.append(("f_cal", "factor that makes the model match PSS-78 for the starting seawater at the temperature last set", "—"))
         cond_needs.append("pss78")
         N["pss78"] = _N(
             "Practical Salinity Scale 1978",
@@ -287,17 +287,18 @@ def build_tree(res):
             ["Mg²⁺ + CO₃²⁻ ⇌ MgCO₃(aq),   K = a_MgCO3 / (a_Mg a_CO3)   (same for Ca)"],
             [("K", "formation constant at the beaker temperature", "—"), ("a", "activity", "—")], needs=["gamma", "totals"])
         N["mass_action"]["needs"].append("ion_pair")
-    if (res.get("fill") or {}).get("co2"):
+    if res.get("air"):
         N["air_co2"] = _N(
             "Carbon dioxide from the air",
-            "The starting seawater was left to equilibrate with air at the starting temperature. That fixes its dissolved CO₂, and the alkalinity "
-            "then fixes the total carbon and the pH.",
+            "Water left open to the air takes up or loses CO₂ until its dissolved CO₂ matches the air. That fixes the dissolved CO₂. The other ions "
+            "do not change, so they then fix the total carbon and the pH.",
             ["p_CO2 = x (1 − p_H2O)", "f_CO2 = p_CO2 exp[(B + 2δ) / RT]", "m_CO2 = K₀(T, S) f_CO2 / (1 − S/1000)",
              "alkalinity = m_Na + m_K + 2 (m_Mg + m_Ca + m_Sr) − m_Cl − m_Br − 2 m_SO4 − m_F"],
             [("x", "CO₂ in dry air", "mole fraction"), ("p_H2O", "water vapor pressure above seawater", "atm"), ("p_CO2, f_CO2", "partial pressure and fugacity of CO₂", "atm"),
-             ("B, δ", "virial coefficients of CO₂ and of CO₂ in air", "cm³/mol"), ("K₀", "CO₂ solubility at the starting temperature and salinity", "mol/(kg atm)"),
+             ("B, δ", "virial coefficients of CO₂ and of CO₂ in air", "cm³/mol"), ("K₀", "CO₂ solubility at that temperature and salinity", "mol/(kg atm)"),
              ("m_CO2", "dissolved CO₂, CO2*(aq)", "mol/kg water"), ("total ions", "used in the alkalinity (free plus bound)", "mol/kg water")],
-            needs=[], note="Applied once, when the beaker is filled. No CO₂ is exchanged with the air after that.")
+            needs=[], note="The beaker is open, so this is repeated after every change. S is taken as the grams dissolved per kg when the beaker did not start as seawater."
+            if res["open_air"] else "These numbers are for the last time the beaker was open. It is sealed now, so no CO₂ moves in or out.")
         N["totals"]["needs"] = list(N["totals"]["needs"]) + ["air_co2"]
     N["charge_balance"] = _N(
         "Charge balance",
@@ -457,11 +458,11 @@ def _worked(N, res, pitzer):
                          + " mS/cm"]
     f = res.get("fill")
     if "air_co2" in N:
-        q = f["co2"]
+        q = res["air"]
         W["air_co2"] = [f"p_H2O({q['T']:.2f} °C, S = {q['S']:g}) = {q['p_water']:.5f} atm",
                         f"p_CO2 = {q['ppm']:g}×10⁻⁶ × (1 − {q['p_water']:.5f}) = {q['p'] * 1e6:.2f}×10⁻⁶ atm;   f_CO2 = {q['f'] * 1e6:.2f}×10⁻⁶ atm",
                         f"m_CO2 = {q['K0']:.5f} × {q['f'] * 1e6:.2f}×10⁻⁶ / (1 − {q['S']:g}/1000) = {q['m'] * 1e6:.2f}×10⁻⁶ mol/kg",
-                        f"alkalinity = {q['alk'] * 1e3:.4f}×10⁻³ mol/kg water  →  total carbon = {q['total'] * 1e3:.4f}×10⁻³ mol/kg water"]
+                        (f"alkalinity = {q['alk'] * 1e3:.4f}×10⁻³ mol/kg water  →  " if q["alk"] else "") + f"total carbon = {q['total'] * 1e3:.4g}×10⁻³ mol/kg water"]
     if "pss78" in N and f:
         import pss78
         kp = pss78.conductivity(f["S"], c["T0"])
@@ -545,7 +546,7 @@ def _worked(N, res, pitzer):
                      if a["dH"] is not None else f"{a['formula']}: no heat of solution stored (taken as 0); neutralisation {a['cancel']:.4g} mol × (−55.8) = {a['q_kJ']:.4g} kJ"
                      for a in adds[-8:]]
         W["temperature"] = [f"{a['formula']}: ΔT = −({a['q_kJ']:.4g} × 1000) / ({a['mass_g']:.1f} g × {a['cp']:.3f}) = {a['dT']:+.3f} K  →  {a['T_after']:.2f} °C"
-                            for a in adds[-8:]] + [f"Start {c['T0']:.2f} °C → now {T:.2f} °C ({T - c['T0']:+.2f} K)"]
+                            for a in adds[res.get("heat_from", 0):][-8:]] + [f"Set to {c['T0']:.2f} °C → now {T:.2f} °C ({T - c['T0']:+.2f} K)"]
     for k, v in W.items():
         if k in N:
             N[k]["worked"] = v
@@ -644,7 +645,7 @@ def report_text(res, beaker, refs_dict):
     from datetime import datetime
     N, roots = build_tree(res)
     L = ["EQUILIBRIUM BEAKER RESULTS", datetime.now().strftime("Generated %Y-%m-%d %H:%M"), "",
-         "CONDITIONS", f"  Temperature: {res['T']:.2f} C (started at {res['T0']:.2f} C; approximate adiabatic estimate)", f"  Volume: {res['volume_mL']:.1f} mL (beaker {1500} mL)"]
+         "CONDITIONS", f"  Temperature: {res['T']:.2f} C (started at {res['T0']:.2f} C)", f"  Beaker: {'open to the air' if res['open_air'] else 'sealed'}", f"  Volume: {res['volume_mL']:.1f} mL (beaker {1500} mL)"]
     f = res.get("fill")
     if f:
         L.append(f"  Starting fill: {f['volume_mL']:g} mL, " + ("deionized water" if f["S"] == 0 else (f"natural seawater, S = {f['S']:g}, in equilibrium with air at {f['co2']['ppm']:g} ppm CO2" if f.get("co2") else f"artificial seawater (major salts only), S = {f['S']:g}")))

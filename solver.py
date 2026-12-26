@@ -16,6 +16,8 @@ from pitzer import pK_vant_hoff, pKw
 import activity
 from activity import debye_A
 import pss78
+import copy
+
 import air_co2
 import ph_scales
 
@@ -91,18 +93,23 @@ class Beaker:
         self.last_add = None   # drives the pour animation
         self.recipe = []       # ordered operations, so a finished solution can be saved and replayed
         self.components = set()  # names of every compound that has gone into the beaker (for hazard notes)
-        self.T = self.T0
+        self.T = self.T_ref = self.T0     # T_ref: the temperature last set by hand; heat of mixing counts from there
+        self.heat_from = 0     # index of the first addition since then
+        self.open_air, self.air_ppm, self.air = False, air_co2.AIR_PPM, None     # air: the last CO2 equilibrium with the air
+        self._fill_state = None  # starting seawater, for the conductivity calibration
+        self.last_change = None  # result before the last temperature or lid change
         self._history = []
 
     def _snapshot(self):
         return (self.water_g, self.dissolved_g, dict(self.acids), dict(self.ions), list(self.log),
                 self.fill_info, self.kappa_factor, self.T, self.T0, [dict(a) for a in self.adds], self.A_rem, self.B_rem,
-                [dict(o) for o in self.recipe], set(self.components))
+                [dict(o) for o in self.recipe], set(self.components), self.T_ref, self.heat_from, self.open_air, self.air_ppm, self.air, self._fill_state)
 
     def _restore(self, s):
         (self.water_g, self.dissolved_g, self.acids, self.ions, self.log, self.fill_info, self.kappa_factor,
-         self.T, self.T0, self.adds, self.A_rem, self.B_rem, self.recipe, self.components) = s
-        self.last_add = None
+         self.T, self.T0, self.adds, self.A_rem, self.B_rem, self.recipe, self.components,
+         self.T_ref, self.heat_from, self.open_air, self.air_ppm, self.air, self._fill_state) = s
+        self.last_add = self.last_change = None
 
     def undo(self):
         if self._history:
@@ -128,8 +135,12 @@ class Beaker:
         self.acids, self.ions = {}, {}
         if T_C is not None:
             self.T0 = float(T_C)                          # the fill temperature is the starting temperature
-        self.T = self.T0
+        self.T = self.T_ref = self.T0
         self.adds, self.A_rem, self.B_rem, self.last_add = [], 0.0, 0.0, None
+        self.heat_from, self.open_air, self.air, self._fill_state, self.last_change = 0, False, None, None, None
+        if co2_ppm is not None and not 1 <= float(co2_ppm) <= 100000:
+            raise ValueError("CO2 in the air must be between 1 and 100,000 ppm.")
+        self.air_ppm = air_co2.AIR_PPM if co2_ppm is None else float(co2_ppm)
         self.recipe, self.components = [], set()
         S = 0.0 if kind == "DI" else float(salinity)
         rho = self.seawater_density(S)                    # kg/m3 == g/L
@@ -146,32 +157,135 @@ class Beaker:
                 self.acids[name] = m * f * w_kg
         self.fill_info = {"kind": kind, "S": S, "volume_mL": volume_mL}
         if S > 0 and kind == "natural":
-            self._equilibrate(air_co2.AIR_PPM if co2_ppm is None else float(co2_ppm), S, w_kg)
+            ch = lambda i: self.store.ion(i)["charge"]
+            alk = (sum(n * ch(i) for i, n in self.ions.items()) - 2 * self.acids[SW_SALT] - self.acids["hydrofluoric acid"]) / w_kg
+            self._to_air(count_mass=False)             # its mass is already part of the salinity
+            self.air["alk"] = alk
+            self.fill_info["co2"] = dict(self.air)
         self.log = [f"Filled {volume_mL:g} mL {'deionized water' if S == 0 else f'natural seawater, S = {S:g}, in equilibrium with air at {self.fill_info["co2"]["ppm"]:g} ppm CO2' if kind == 'natural' else f'artificial seawater (major salts only), S = {S:g}'}"]
         self.kappa_factor = 1.0
         if S > 0:
-            kappa_pss = pss78.conductivity(S, self.T)
-            model = self.result(_calibrating=True)["kappa_raw"]
-            if model > 0:
-                self.kappa_factor = kappa_pss / model
+            self._fill_state = (self.water_g, self.dissolved_g, dict(self.acids), dict(self.ions))
+            self.kappa_factor = self._calibration(self.T)
+        self._anim_id += 1
+        self.last_add = {"id": self._anim_id, "kind": "fill", "amount": volume_mL, "v_before": 0.0, "v_after": self.volume_mL(),
+                         "T_before": self.T, "T_after": self.T, "name": "fill"}
         self._history = self._history[-30:]
         return self
 
-    def _equilibrate(self, ppm, S, w_kg):
-        """Set total carbon so that dissolved CO2 matches the air. Alkalinity is fixed by the other ions."""
-        if not 1 <= ppm <= 100000:
-            raise ValueError("CO2 in the air must be between 1 and 100,000 ppm.")
-        c = air_co2.dissolved(ppm, self.T, S)
-        ch = lambda i: self.store.ion(i)["charge"]
-        alk = (sum(n * ch(i) for i, n in self.ions.items()) - 2 * self.acids[SW_SALT] - self.acids["hydrofluoric acid"]) / w_kg
+    # ------------------------------------------------------------ air and temperature
+    def _to_air(self, count_mass=True, guess=None):
+        """Set total carbon so that dissolved CO2 matches the air. Every other total is unchanged, so alkalinity is too.
+        guess: total carbon at a nearby temperature, for a quicker and slightly looser solution."""
+        w_kg = self.water_g / 1000.0
+        S = self.fill_info["S"] or min(40.0, 1000.0 * self.mass_fraction_dissolved())
+        c = air_co2.dissolved(self.air_ppm, self.T, S)
+        old = self.acids.get(CARB, 0.0)
 
         def miss(total):
             self.acids[CARB] = total * w_kg
             return self._pick(w_kg)[0]["molality"]["H2CO3"] / c["m"] - 1
 
-        total = brentq(miss, 0.05 * alk + 1e-9, 1.5 * alk + 3 * c["m"], xtol=1e-12, rtol=1e-10)
+        lo, hi = 0.5 * c["m"], max(3 * c["m"], 1.3 * old / w_kg)
+        try:
+            if guess:                                   # secant steps on log scales; falls through to the bracketed search if they stall
+                x0, x1 = math.log(guess), math.log(guess) - 0.01
+                f0, f1 = (math.log(miss(math.exp(x)) + 1) for x in (x0, x1))
+                for _ in range(6):
+                    if abs(f1) < 1e-4:
+                        lo = hi = math.exp(x1)
+                        break
+                    x0, f0, x1 = x1, f1, x1 - max(-0.5, min(0.5, f1 * (x1 - x0) / (f1 - f0)))
+                    f1 = math.log(miss(math.exp(x1)) + 1)
+            while lo < hi and miss(hi) < 0:
+                lo, hi = hi, 2 * hi
+                if hi > 15:
+                    raise ValueError
+            total = brentq(miss, lo, hi, xtol=1e-13, rtol=1e-9) if lo < hi else lo
+        except (ValueError, RuntimeError, ZeroDivisionError):
+            self.acids[CARB] = old
+            raise ValueError("This mixture has no solution in equilibrium with the air that the app can find. Keep the beaker sealed.") from None
         self.acids[CARB] = total * w_kg
-        self.fill_info["co2"] = {**c, "alk": alk, "total": total}
+        if count_mass:
+            self.dissolved_g = max(0.0, self.dissolved_g + (total * w_kg - old) * 44.01)
+        self.air = {**c, "alk": None, "total": total, "moved_mmol": (total * w_kg - old) * 1000}
+
+    def _breathe(self):
+        """After any change: exchange CO2 if the beaker is open; put everything back if that fails."""
+        if self.open_air:
+            try:
+                self._to_air()
+            except ValueError:
+                self._restore(self._history.pop())
+                raise
+
+    def _calibration(self, T):
+        """Factor that makes the model match PSS-78 for the starting seawater at T."""
+        if not self._fill_state:
+            return 1.0
+        c = copy.copy(self)
+        (c.water_g, c.dissolved_g, c.acids, c.ions), c.T, c.adds = self._fill_state, T, []
+        model = c.result(_calibrating=True)["kappa_raw"]
+        return pss78.conductivity(self.fill_info["S"], T) / model if model > 0 else 1.0
+
+    def _change(self, kind, label, T_before):
+        self._anim_id += 1
+        v = self.volume_mL()
+        self.last_add = {"id": self._anim_id, "kind": kind, "amount": 0, "v_before": v, "v_after": v, "T_before": T_before, "T_after": self.T, "name": label}
+
+    def set_temperature(self, T_C):
+        """Heat or cool the beaker on the plate."""
+        if self.water_g <= 0:
+            raise ValueError("Fill the beaker first.")
+        if not 0 <= T_C <= 100:
+            raise ValueError("Temperature must be between 0 and 100 \u00b0C.")
+        before, T_before = self.result(), self.T
+        self._history.append(self._snapshot())
+        self.T = self.T_ref = float(T_C)
+        self.heat_from = len(self.adds)
+        self._breathe()
+        self.kappa_factor = self._calibration(self.T)
+        self.recipe.append({"mode": "temp", "T": self.T})
+        self.log.append(f"{'Heated' if self.T > T_before else 'Cooled'} from {T_before:.2f} to {self.T:.2f} \u00b0C" + self._air_note())
+        self._change("temp", "temperature", T_before)
+        self.last_change = {"res": before, "label": f"from {T_before:.1f} \u00b0C"}
+
+    def set_air(self, open_air, ppm=None):
+        """Take the lid off (CO2 then matches the air after every change) or put it back on."""
+        if self.water_g <= 0:
+            raise ValueError("Fill the beaker first.")
+        ppm = self.air_ppm if ppm is None else float(ppm)
+        if not 1 <= ppm <= 100000:
+            raise ValueError("CO2 in the air must be between 1 and 100,000 ppm.")
+        if open_air == self.open_air and ppm == self.air_ppm:
+            return
+        before, was_open = self.result(), self.open_air
+        self._history.append(self._snapshot())
+        self.open_air, self.air_ppm = bool(open_air), ppm
+        self._breathe()
+        self.recipe.append({"mode": "air", "open": self.open_air, "ppm": ppm})
+        self.log.append("Opened to the air" + self._air_note() if self.open_air else "Sealed with a lid")
+        self._change("lid_off" if self.open_air and not was_open else ("lid_on" if was_open and not self.open_air else "air"), "lid", self.T)
+        self.last_change = {"res": before, "label": "from before opening" if not was_open else "from the previous air"} if self.open_air else None
+
+    def _air_note(self):
+        return f"; matched to air at {self.air_ppm:g} ppm CO2 ({self.air['moved_mmol']:+.3g} mmol CO2)" if self.open_air else ""
+
+    def curve(self, temps, open_air):
+        """Results for the present contents at each temperature, sealed or open. Temperatures that cannot be solved are skipped."""
+        out, guess = [], None
+        for T in temps:
+            c = copy.copy(self)
+            c.acids, c.ions, c.open_air, c.T, c.T_ref = dict(self.acids), dict(self.ions), open_air, float(T), float(T)
+            try:
+                if open_air:
+                    c._to_air(guess=guess)
+                    guess = c.air["total"]
+                c.kappa_factor = self._calibration(float(T))
+                out.append((float(T), c.result()))
+            except (ValueError, RuntimeError):
+                pass
+        return out
 
     def _apply(self, compound, mol, solute_g, water_g, label, kind, amount, calc_str):
         c = self.store.get(compound)
@@ -195,10 +309,12 @@ class Beaker:
         cp = cp_solution(self.mass_fraction_dissolved())
         dT = -q_kJ * 1000.0 / (m_tot * cp)
         self.T += dT
+        self._breathe()
+        self.last_change = None
         vol = self.volume_mL()
         self.adds.append({"compound": compound, "formula": c["formula"], "mol": mol, "calc": calc_str, "dH": dH,
                           "cancel": cancel, "q_kJ": q_kJ, "dT": dT, "T_after": self.T, "cp": cp, "mass_g": m_tot})
-        self.log.append(label + f": {mol:.5g} mol; {self.T:.2f} \u00b0C ({dT:+.2f})")
+        self.log.append(label + f": {mol:.5g} mol; {self.T:.2f} \u00b0C ({dT:+.2f})" + self._air_note())
         if dH is None:
             self.log[-1] += "  [no heat-of-solution value stored for this chemical; its own heat is not included]"
         if vol > CAPACITY_mL:
@@ -297,12 +413,14 @@ class Beaker:
         cp = cp_solution(self.mass_fraction_dissolved())
         dT = -q_kJ * 1000.0 / (m_tot * cp)
         self.T += dT
+        self._breathe()
+        self.last_change = None
         vol = self.volume_mL()
         name = sol["name"]
         self.adds.append({"compound": f"saved solution: {name}", "formula": f"[{name}]", "mol": 0.0,
                           "calc": f"{volume_mL:g} mL of saved solution '{name}' = {f:.4g} x the saved volume ({comp['volume_mL']:.0f} mL); totals scaled by that factor",
                           "dH": 0.0, "cancel": cancel, "q_kJ": q_kJ, "dT": dT, "T_after": self.T, "cp": cp, "mass_g": m_tot})
-        self.log.append(f"Added {volume_mL:g} mL of saved solution '{name}': {self.T:.2f} \u00b0C ({dT:+.2f}); no heat of mixing included")
+        self.log.append(f"Added {volume_mL:g} mL of saved solution '{name}': {self.T:.2f} \u00b0C ({dT:+.2f}); no heat of mixing included" + self._air_note())
         if vol > CAPACITY_mL:
             self.log[-1] += f"  [volume now {vol:.0f} mL, beaker overflows]"
         self.recipe.append({"mode": "solution", "name": name, "amount": volume_mL})
@@ -321,6 +439,10 @@ class Beaker:
                 self.add(op["compound"], op["amount"])
             elif op["mode"] == "vol":
                 self.add_volume(op["compound"], op["amount"], op.get("molarity"))
+            elif op["mode"] == "temp":
+                self.set_temperature(float(op["T"]))
+            elif op["mode"] == "air":
+                self.set_air(bool(op["open"]), op.get("ppm"))
             else:
                 self.add_solution(solutions.get(op["name"]), op["amount"])
 
@@ -582,7 +704,8 @@ class Beaker:
                "species": rows, "gap": gap, "gap_pairs": gap_pairs, "lone": self._lone_acids(res) if res["model"] == "Pitzer" else [], "why": why, "auto": self.model_choice == "auto", "trace": list(res["trace"]),
                "T": self.T,
                "totals": {k: v / w_kg for k, v in {**self.ions, **self.acids}.items() if v > 0},
-               "has_sulfate": self.acids.get(SW_SALT, 0) > 0, "water_kg": w_kg, "kappa_factor": self.kappa_factor, "fill": self.fill_info}
+               "has_sulfate": self.acids.get(SW_SALT, 0) > 0, "water_kg": w_kg, "kappa_factor": self.kappa_factor, "fill": self.fill_info,
+               "air": self.air, "open_air": self.open_air, "heat_from": self.heat_from}
         out["trace"].append(("Conductivity", "kappa = sum_i lambda0_i c_i * r(I) * [1 + 0.02 (T-25)];  r = 1 - 0.6565 sqrt(I)/(1 + 1.045 sqrt(I))",
                              f"kappa = {kappa:.4g} mS/cm" + (f" (after PSS-78 calibration x {self.kappa_factor:.3f})" if self.kappa_factor != 1 else "")))
         out["trace"].append(("Volume", "rho = rho_water(T) + 0.75 (g dissolved / kg solution);  V = mass / rho",
@@ -593,10 +716,10 @@ class Beaker:
         tfac = 1 + 0.02 * (self.T - 25.0)
         out["density_g_mL"] = dens / 1000.0
         out["T0"] = self.T0
-        out["dT_total"] = self.T - self.T0
+        out["dT_total"] = self.T - self.T_ref
         out["adds"] = [dict(a) for a in self.adds]
         out["heat_missing"] = [a["compound"] for a in self.adds if a["dH"] is None]
-        out["calc"] = {"T": self.T, "T_K": self.T + 273.15, "T0": self.T0, "w_kg": w_kg, "V_mL": vol, "rho": dens / 1000.0,
+        out["calc"] = {"T": self.T, "T_K": self.T + 273.15, "T0": self.T_ref, "w_kg": w_kg, "V_mL": vol, "rho": dens / 1000.0,
                        "rho_w": water_density(self.T) / 1000.0, "water_g": self.water_g, "dissolved_g": self.dissolved_g,
                        "frac": self.mass_fraction_dissolved(), "cp": cp_solution(self.mass_fraction_dissolved()),
                        "A": res.get("A"), "Kw": res.get("Kw"), "systems": res.get("systems") or [],

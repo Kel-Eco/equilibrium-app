@@ -283,17 +283,18 @@ def used(res, beaker, cores):
     f = res.get("fill")
     if f and f["S"] > 0:
         if f.get("co2"):
-            import air_co2
             add("Millero2008", "seawater composition")
-            add("Weiss1974", "CO2 solubility and fugacity")
-            add("WeissPrice1980", "water vapor pressure above seawater")
-            if f["co2"]["ppm"] == air_co2.AIR_PPM:
-                add("NOAACO2", "CO2 content of the air")
         else:
             add("WatersMillero2013", "seawater composition")
-        add("PSS78", "salinity and conductivity of the starting fill")
+        add("PSS78", "salinity and conductivity of the starting seawater, at the temperature last set")
         if f["S"] < 2:
             add("Hill1986", "salinity below 2")
+    if res.get("air"):
+        import air_co2
+        add("Weiss1974", "CO2 solubility and fugacity")
+        add("WeissPrice1980", "water vapor pressure")
+        if res["air"]["ppm"] == air_co2.AIR_PPM:
+            add("NOAACO2", "CO2 content of the air")
     methods.append(("Conductivity", "Ion conductivities are added up, then corrected with a curve fitted to NaCl and 2 % per \u00b0C. Rough in acids and concentrated solutions."))
     methods.append(("Solution density", "Pure water plus 0.75 kg/m\u00b3 for each gram of solute per kg of solution, whatever the solute."))
     if res["adds"]:

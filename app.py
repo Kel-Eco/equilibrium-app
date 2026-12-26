@@ -452,7 +452,10 @@ def main():
                        + (" CaCO3\u2070(aq) and MgCO3\u2070(aq) are dissolved ion pairs, not solids." if any(x["species"] in ("CaCO3", "MgCO3") for x in r["species"]) else ""))
             df = pd.DataFrame(r["species"]).assign(species=[equations.show_id(x["species"]) for x in r["species"]])
             ev = st.dataframe(df.style.format({"mol/L": "{:.4g}", "mol/kg water": "{:.4g}", "mass conc. (mg/L)": fmt_mg, "activity coeff.": "{:.3f}"}),
-                              hide_index=True, width='stretch', on_select="rerun", selection_mode="single-cell", key="species_tbl")
+                              hide_index=True, width='stretch', on_select="rerun", selection_mode="single-cell", key="species_tbl",
+                              column_config={"species": st.column_config.Column(width=96), "charge": st.column_config.Column(width=58),
+                                             "mol/L": st.column_config.Column(width=82), "mol/kg water": st.column_config.Column(width=94),
+                                             "mass conc. (mg/L)": st.column_config.Column("mg/L", width=84, help="Mass concentration of the whole ion")})     # fits CaCO3\u2070(aq) and MgCO3\u2070(aq)
             try:
                 cells = list(ev.selection.cells) if ev is not None else []
             except Exception:

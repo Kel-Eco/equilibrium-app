@@ -83,6 +83,11 @@ def explain(was, now, scale):
             pc = [r_m.get("H2CO3", 0) * (1 - r["calc"]["frac"]) / air_co2.K0(r["T"], S(r)) * 1e6 for r, r_m in ((was, m0), (now, m1))]
             num = lambda v: f"{v:,.0f}" if v >= 100 else f"{v:.3g}"
             rows.append(("CO\u2082 pressure (\u00b5atm)", num(pc[0]), num(pc[1]), f"{'Warm' if hot else 'Cold'} water holds dissolved gas {'less' if hot else 'more'} easily."))
+        if was.get("saturation") and now.get("saturation"):
+            a, b = (r["saturation"]["omega"]["calcite"] for r in (was, now))
+            rows.append(("Calcite saturation (\u03a9)", f"{a:.3g}", f"{b:.3g}", ("CaCO\u2083 is less soluble in warm water" if hot else "CaCO\u2083 is more soluble in cold water")
+                         + ((", and there is " + ("more" if hot else "less") + " CO\u2083\u00b2\u207b.") if (d["CO\u2083\u00b2\u207b"] > 0) == hot else ".") if (b > a) == hot
+                         else "The change in CO\u2083\u00b2\u207b outweighs the change in solubility."))
     if "ammonium" in systems:
         amount("NH\u2083", ["NH3"], "NH\u2084\u207a gives up H\u207a much more easily when warm." if hot else "More NH\u2084\u207a gave up H\u207a.",
                "NH\u2084\u207a holds its H\u207a much more tightly when cold." if not hot else "Some took up H\u207a and became NH\u2084\u207a.")

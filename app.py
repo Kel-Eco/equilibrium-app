@@ -448,7 +448,8 @@ def main():
         with right:
             focus_slot = st.container()
             st.subheader("Species")
-            st.caption("Click a value to see its equation. Mass concentration is for the whole ion: phosphate is as PO\u2084, not as P.")
+            st.caption("Click a value to see its equation. Mass concentration is for the whole ion: phosphate is as PO\u2084, not as P."
+                       + (" CaCO3\u2070(aq) and MgCO3\u2070(aq) are dissolved ion pairs, not solids." if any(x["species"] in ("CaCO3", "MgCO3") for x in r["species"]) else ""))
             df = pd.DataFrame(r["species"]).assign(species=[equations.show_id(x["species"]) for x in r["species"]])
             ev = st.dataframe(df.style.format({"mol/L": "{:.4g}", "mol/kg water": "{:.4g}", "mass conc. (mg/L)": fmt_mg, "activity coeff.": "{:.3f}"}),
                               hide_index=True, width='stretch', on_select="rerun", selection_mode="single-cell", key="species_tbl")
@@ -463,6 +464,15 @@ def main():
                     node = node_for_cell(r["species"][cell[0]]["species"], cell[1], N)
                     if node:
                         st.session_state.eq_focus, st.session_state.eq_from = node, "value"
+            sat = r.get("saturation")
+            if sat:
+                om = sat["omega"]
+                with st.expander(f"CaCO\u2083 saturation (\u03a9): calcite {om['calcite']:.3g}, aragonite {om['aragonite']:.3g}"):
+                    st.dataframe(pd.DataFrame([{"mineral": k, "\u03a9": f"{v:.3g}", "the solid": "could form" if v > 1.02 else "would dissolve" if v < 0.98 else "is in balance"} for k, v in om.items()]),
+                                 hide_index=True, width="stretch")
+                    st.caption("The app never forms or removes a solid. Even well above 1, normal seawater stays clear because crystals are very slow to start.")
+                    if st.button("\u0192 Show the equation", key="eqb_sat"):
+                        st.session_state.eq_focus, st.session_state.eq_from = "saturation", "value"
             star = co2_star.parts(r)
             if star:
                 with st.expander("CO\u2082* components: CO\u2082(aq) and H\u2082CO\u2083"):

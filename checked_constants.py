@@ -82,6 +82,7 @@ def apply(locker, store):
 
 def table(locker, store):
     """Rows for the 'where every constant comes from' table."""
+    import saturation
     rows = []
     add = lambda kind, what, val, unit, ref: rows.append(
         {"type": kind, "constant": what, "value": f"{val:g}", "unit": unit, "checked": "yes" if ref else "not yet", "source": ref or "entered from memory"})
@@ -105,6 +106,8 @@ def table(locker, store):
     for t, sym in ((D.PITZER_THETA, "\u03b8"), (D.PITZER_PSI, "\u03c8"), (D.PITZER_LAMBDA, "\u03bb")):
         for k, (v, ref) in sorted(t.items()):
             add("Pitzer", f"{sym}: {pair(k)}", v, "", ref)
+    for k in saturation.MINERALS:
+        add("solubility", f"{k}: log Ksp at 25 \u00b0C", round(saturation.log_K(k, 25.0), 3), "", "PlummerBusenberg1982")
     for k, (v, ref) in sorted(D.SIT_EPS.items()):
         add("SIT", f"\u03b5: {pair(k)}", v, "kg/mol", ref)
     return rows

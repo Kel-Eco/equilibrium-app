@@ -18,6 +18,9 @@ def show(b, r, scale):
         return
     quant = {ph_scales.LABEL[scale]: lambda x: x["ph_scales"][scale], "Conductivity (mS/cm)": lambda x: x["kappa_mScm"],
              "Density (g/mL)": lambda x: x["density_g_mL"], "Volume (mL)": lambda x: x["volume_mL"], "Ionic strength (mol/kg)": lambda x: x["I"]}
+    if r.get("saturation"):
+        for k in r["saturation"]["omega"]:
+            quant[f"Saturation \u03a9, {k}"] = lambda x, k=k: x["saturation"]["omega"][k] if x.get("saturation") else 0.0
     conc = lambda i: lambda x: next((s["mol/kg water"] for s in x["species"] if s["species"] == i), 0.0)
     for s in r["species"]:
         quant[f"{equations.show_id(s['species'])} (mol/kg water)"] = conc(s["species"])

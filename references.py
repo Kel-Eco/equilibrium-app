@@ -206,6 +206,10 @@ REFERENCES = {
         cite="Soli, A.L. and Byrne, R.H. (2002) CO2 system hydration and dehydration kinetics and the equilibrium CO2/H2CO3 ratio in aqueous NaCl "
              "solution. Mar. Chem. 78(2-3), 65-73. Ratios read from the abstract.",
         doi="10.1016/S0304-4203(02)00010-5", status="implemented", used_for="Split of CO2* into CO2(aq) and H2CO3."),
+    "Mucci1983": dict(
+        cite="Mucci, A. (1983) The solubility of calcite and aragonite in seawater at various salinities, temperatures, and one atmosphere total "
+             "pressure. Am. J. Sci. 283, 780-799. Equations read from the seacarb source code.",
+        doi="10.2475/ajs.283.7.780", status="implemented", used_for="Solubility of calcite and aragonite in seawater."),
     "NOAACO2": dict(
         cite="NOAA Global Monitoring Laboratory. Trends in atmospheric carbon dioxide: global monthly mean, 425.14 ppm for September 2026. gml.noaa.gov/ccgg/trends/global.html",
         doi="", status="implemented", used_for="Default CO2 content of the air."),
@@ -268,6 +272,10 @@ def used(res, beaker, cores):
         add("Plummer1988", "MgCO3 ion pair")
     if sp.get("CaCO3", 0) > 0:
         add("PlummerBusenberg1982", "CaCO3 ion pair")
+    if res.get("saturation"):
+        add("PlummerBusenberg1982", "solubility constants of calcite and aragonite")
+        if res["saturation"]["factor"]:
+            add("Mucci1983", "solubility of calcite and aragonite in seawater")
     if sp.get("H2CO3", 0) > 0:
         add("SoliByrne2002", "split of CO2* into CO2(aq) and H2CO3")
     k = {i: (S["ions"][i]["lambda0"] or 0) * m for i, m in sp.items() if i in S["ions"]}

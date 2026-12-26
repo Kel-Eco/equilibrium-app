@@ -283,10 +283,23 @@ def build_tree(res):
     if any(res["calc"]["molality"].get(p, 0) > 0 for p in ("MgCO3", "CaCO3")):
         N["ion_pair"] = _N(
             "Carbonate ion pairs",
-            "Some carbonate is held by magnesium and calcium as dissolved, uncharged pairs. This lowers free CO₃²⁻ and so lowers the pH.",
-            ["Mg²⁺ + CO₃²⁻ ⇌ MgCO₃(aq),   K = a_MgCO3 / (a_Mg a_CO3)   (same for Ca)"],
+            "Some carbonate is held by magnesium and calcium as dissolved, uncharged pairs. These are not solids: each is two ions staying together in the water. This lowers free CO₃²⁻ and so lowers the pH.",
+            ["Mg²⁺ + CO₃²⁻ ⇌ MgCO₃⁰(aq),   K = a_MgCO3 / (a_Mg a_CO3)   (same for Ca)"],
             [("K", "formation constant at the beaker temperature", "—"), ("a", "activity", "—")], needs=["gamma", "totals"])
         N["mass_action"]["needs"].append("ion_pair")
+    sat = res.get("saturation")
+    if sat:
+        N["saturation"] = _N(
+            "Calcium carbonate saturation (Ω)",
+            "Shows whether solid CaCO₃ would tend to form. Above 1 the solid could form; below 1 it would dissolve; at 1 it is in balance. "
+            "The app never forms a solid, so Ω does not change any other number.",
+            ["Ω = a_Ca a_CO3 / Ksp"] + (["in seawater:  Ω = f a_Ca a_CO3 / Ksp"] if sat["factor"] else []),
+            [("a_Ca, a_CO3", "activities of free Ca²⁺ and CO₃²⁻", "—"), ("Ksp", "solubility constant of calcite or aragonite at the beaker temperature", "—")]
+            + ([("f", "factor that makes the starting seawater match the solubility measured in seawater", "—")] if sat["factor"] else []), needs=["gamma"],
+            note="Calcite and aragonite are two crystal forms of CaCO₃. Aragonite dissolves more easily, so its Ω is lower. "
+                 "Even well above 1, crystals can take a very long time to start.")
+        W_sat = [f"a_Ca a_CO3 = {sat['iap']:.4g}"] + [
+            "Ω %s = %s%.4g / 10^(%.3f) = %.3g" % (k, "%.3f × " % sat["factor"][k] if sat["factor"] else "", sat["iap"], sat["log_K"][k], v) for k, v in sat["omega"].items()]
     if res.get("air"):
         N["air_co2"] = _N(
             "Carbon dioxide from the air",
@@ -315,7 +328,7 @@ def build_tree(res):
         ["a_H = m_H × γ_H", "pH = −log₁₀ a_H"],
         [("a_H", "H⁺ activity", "—"), ("m_H", "free H⁺ molality", "mol/kg"), ("γ_H", "H⁺ activity coefficient", "—")],
         needs=["charge_balance", "gamma"], value=_tv(tr, "pH"))
-    roots = ["density", "conc", "pH", "conductivity"]
+    roots = ["density", "conc", "pH", "conductivity"] + (["saturation"] if sat else [])
     if res.get("pH_total") is not None:
         N["pH_total"] = _N(
             "pH (total scale)",
@@ -350,6 +363,8 @@ def build_tree(res):
     for n in N.values():                       # show the solver's id for CO2* the way the species table does
         if isinstance(n.get("worked"), list):
             n["worked"] = [x.replace("H2CO3", "CO2*(aq)") for x in n["worked"]]
+    if sat:
+        N["saturation"]["worked"] = W_sat
     if star:
         k, t, x = star["KD"], star["total"], star["rows"][1]["mol/kg water"]
         N["co2_star"]["worked"] = [f"K_D({res['T']:.1f} °C) = {k:.0f}" + ("   (nearest measured temperature)" if star["outside"] else ""),
@@ -522,7 +537,7 @@ def _worked(N, res, pitzer):
         W["polymer"] = pl
     if "ion_pair" in N:
         from solver import ION_PAIR, log_K_pair
-        W["ion_pair"] = [f"{p}: log K({T:.1f} °C) = {log_K_pair(i, T):.3f};  m = {m[p]:.4g} mol/kg" for i, p in ION_PAIR.items() if m.get(p, 0) > 0]
+        W["ion_pair"] = [f"{show_id(p)}: log K({T:.1f} °C) = {log_K_pair(i, T):.3f};  m = {m[p]:.4g} mol/kg" for i, p in ION_PAIR.items() if m.get(p, 0) > 0]
     W["pka"] = pk or ["No weak acids present."]
     W["mass_action"] = ma or ["No weak acids present."]
 
@@ -638,7 +653,7 @@ def to_text(N, roots):
 
 def show_id(i):
     """Species name as shown in tables."""
-    return {"H2BO3-": "B(OH)4-", "H3BO3": "B(OH)3", "H2CO3": "CO2*(aq)"}.get(i, i)
+    return {"H2BO3-": "B(OH)4-", "H3BO3": "B(OH)3", "H2CO3": "CO2*(aq)", "MgCO3": "MgCO3⁰(aq)", "CaCO3": "CaCO3⁰(aq)"}.get(i, i)
 
 
 def report_text(res, beaker, refs_dict):
@@ -661,6 +676,8 @@ def report_text(res, beaker, refs_dict):
           "SPECIES", f"  {'species':10s} {'charge':>6s} {'mol/L':>12s} {'mol/kg water':>14s} {'mg/L':>13s} {'gamma':>8s}"]
     for r in res["species"]:
         L.append(f"  {show_id(r['species']):10s} {r['charge']:6d} {r['mol/L']:12.4e} {r['mol/kg water']:14.4e} {r['mass conc. (mg/L)']:13.4e} {r['activity coeff.']:8.3f}")
+    if res.get("saturation"):
+        L += ["", "CALCIUM CARBONATE SATURATION (1 = in balance; no solid is modeled)", "  " + "   ".join(f"{k}: {v:.3g}" for k, v in res["saturation"]["omega"].items())]
     star = co2_star.parts(res)
     if star:
         L += ["", "COMPONENTS OF CO2*(aq) (already counted in the row above)"]

@@ -20,6 +20,7 @@ import copy
 
 import air_co2
 import ph_scales
+import saturation
 
 R_GAS = 8.314462618
 SW_SALT = "sulfuric acid (2nd step)"
@@ -96,6 +97,7 @@ class Beaker:
         self.T = self.T_ref = self.T0     # T_ref: the temperature last set by hand; heat of mixing counts from there
         self.heat_from = 0     # index of the first addition since then
         self.open_air, self.air_ppm, self.air = False, air_co2.AIR_PPM, None     # air: the last CO2 equilibrium with the air
+        self._omega_cache = {}   # seawater scaling of the saturation state, by model and temperature
         self._fill_state = None  # starting seawater, for the conductivity calibration
         self.last_change = None  # result before the last temperature or lid change
         self._history = []
@@ -162,9 +164,10 @@ class Beaker:
             self._to_air(count_mass=False)             # its mass is already part of the salinity
             self.air["alk"] = alk
             self.fill_info["co2"] = dict(self.air)
-        self.log = [f"Filled {volume_mL:g} mL {'deionized water' if S == 0 else f'natural seawater, S = {S:g}, in equilibrium with air at {self.fill_info["co2"]["ppm"]:g} ppm CO2' if kind == 'natural' else f'artificial seawater (major salts only), S = {S:g}'}"]
+        self.log = [f"Filled {volume_mL:g} mL {'deionized water' if S == 0 else f'natural seawater, S = {S:g}, in equilibrium with air at {self.air_ppm:g} ppm CO2' if kind == 'natural' else f'artificial seawater (major salts only), S = {S:g}'}"]
         self.kappa_factor = 1.0
         if S > 0:
+            self._omega_cache = {}
             self._fill_state = (self.water_g, self.dissolved_g, dict(self.acids), dict(self.ions))
             self.kappa_factor = self._calibration(self.T)
         self._anim_id += 1
@@ -227,6 +230,26 @@ class Beaker:
         (c.water_g, c.dissolved_g, c.acids, c.ions), c.T, c.adds = self._fill_state, T, []
         model = c.result(_calibrating=True)["kappa_raw"]
         return pss78.conductivity(self.fill_info["S"], T) / model if model > 0 else 1.0
+
+    def _saturation(self, res):
+        """Calcite and aragonite saturation states, or None without both calcium and carbonate."""
+        iap = saturation.product(res)
+        if iap <= 0:
+            return None
+        S, T, scale = self.fill_info["S"], round(min(40.0, max(5.0, self.T)), 2), None
+        if self._fill_state and S >= 5:
+            key = (res["model"], T, S)
+            if key not in self._omega_cache:
+                c = copy.copy(self)
+                c.water_g, c.dissolved_g, c.acids, c.ions = self._fill_state
+                c.T, c.acids = T, {CARB: 1e-7, **c.acids}      # a trace, in case the starting seawater held no carbonate
+                try:
+                    self._omega_cache[key] = saturation.seawater_factor(c._solve(c.water_g / 1000.0, res["model"]), T, S)
+                except RuntimeError:
+                    self._omega_cache[key] = None
+            scale = self._omega_cache[key]
+        logK = {k: saturation.log_K(k, self.T) for k in saturation.MINERALS}
+        return {"iap": iap, "log_K": logK, "factor": scale, "omega": {k: iap / 10 ** logK[k] * (scale[k] if scale else 1.0) for k in logK}}
 
     def _change(self, kind, label, T_before):
         self._anim_id += 1
@@ -705,7 +728,7 @@ class Beaker:
                "T": self.T,
                "totals": {k: v / w_kg for k, v in {**self.ions, **self.acids}.items() if v > 0},
                "has_sulfate": self.acids.get(SW_SALT, 0) > 0, "water_kg": w_kg, "kappa_factor": self.kappa_factor, "fill": self.fill_info,
-               "air": self.air, "open_air": self.open_air, "heat_from": self.heat_from}
+               "air": self.air, "open_air": self.open_air, "heat_from": self.heat_from, "saturation": None if _calibrating else self._saturation(res)}
         out["trace"].append(("Conductivity", "kappa = sum_i lambda0_i c_i * r(I) * [1 + 0.02 (T-25)];  r = 1 - 0.6565 sqrt(I)/(1 + 1.045 sqrt(I))",
                              f"kappa = {kappa:.4g} mS/cm" + (f" (after PSS-78 calibration x {self.kappa_factor:.3f})" if self.kappa_factor != 1 else "")))
         out["trace"].append(("Volume", "rho = rho_water(T) + 0.75 (g dissolved / kg solution);  V = mass / rho",

@@ -3,6 +3,8 @@
 build(res, beaker) -> [{key, level, title, text, node}]; node is the equation (equations.py key) the note is about, or None.
 Levels: 'warning' = the numbers may be noticeably off; 'info' = good to know.
 """
+import saturation
+
 ORDER = ["density", "ionic_strength", "conductivity", "lambda0", "gamma", "pka", "polymer", "charge_balance", "pH", "mixing", "binary",
          "sit_eps", "heat", "temperature"]
 
@@ -82,6 +84,12 @@ def build(res, beaker):
     if sp.get("NH3", 0) > 1e-3:
         add("nh3", "info", "Ammonia can escape to the air", "Dissolved ammonia is volatile. A real open beaker would lose some, which lowers the pH over time. "
             "The app does not model that loss.", "mass_action")
+
+    sat = res.get("saturation")
+    if sat and sat["omega"]["calcite"] >= saturation.HIGH:
+        add("omega", "warning", "A real solution could turn cloudy",
+            f"Calcium carbonate is far above saturation (calcite \u03a9 = {sat['omega']['calcite']:.3g}). Solid CaCO\u2083 could form, which would lower the pH. "
+            "The app keeps everything dissolved, so the pH and the Ca\u00b2\u207a and CO\u2083\u00b2\u207b values shown may be too high.", "saturation")
 
     # ---- temperature
     if res["heat_missing"]:

@@ -81,17 +81,32 @@ def _mass(counts):
     return sum(ATOMIC[e] * n for e, n in counts.items())
 
 
+def formula_parts(formula):
+    """[(part, multiplier)]: 'CaCl2·2H2O' -> [('CaCl2', 1), ('H2O', 2)]. The separator may be ·, * or a full stop; '·0.5H2O' means half."""
+    f = re.sub(r"([·*]\d+|\.0)\.(\d)", r"\1,\2", formula.replace(" ", ""))       # protect the decimal point of a multiplier
+    parts = re.split(r"[·.*]", f)
+    out = [(parts[0], 1)]
+    for p in parts[1:]:
+        m = re.match(r"^(\d+(?:,\d+)?)?(.*)$", p)
+        k = float(m.group(1).replace(",", ".")) if m.group(1) else 1
+        out.append((m.group(2), int(k) if k == int(k) else k))
+    return out
+
+
+def formula_counts(formula):
+    """Atoms of each element in the whole formula."""
+    c = {}
+    for part, k in formula_parts(formula):
+        for e, n in _parse(part).items():
+            c[e] = c.get(e, 0) + k * n
+    return c
+
+
 def formula_masses(formula):
     """Returns (molar mass of the formula as written, anhydrous molar mass, moles of crystal water)."""
-    parts = re.split(r"[·.*]", formula)
-    base = _mass(_parse(parts[0]))
-    n_water, total = 0, base
-    for p in parts[1:]:
-        m = re.match(r"^(\d+)?(.*)$", p)
-        k = int(m.group(1)) if m.group(1) else 1
-        total += k * _mass(_parse(m.group(2)))
-        if m.group(2) == "H2O":
-            n_water += k
+    parts = formula_parts(formula)
+    total = sum(k * _mass(_parse(p)) for p, k in parts)
+    n_water = sum(k for p, k in parts[1:] if p == "H2O")
     return total, total - n_water * WATER_M, n_water
 
 

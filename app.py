@@ -10,6 +10,7 @@ from ui_svg import beaker_svg
 from datetime import datetime
 import time
 from ui_svg import D as ANIM_SECONDS, D_SHORT as ANIM_SHORT
+import structures
 import temp_explain
 import temp_graph
 from references import REFERENCES, used
@@ -64,6 +65,22 @@ def hazard_dialog(name, formula, notes):
     if b.button("Choose another", width="stretch"):
         st.session_state.pick_n += 1           # a new widget key empties the list selection
         st.rerun()
+
+
+def structure_notes(name, zoom=1.0):
+    """Drawing, bonding and what happens in water, for one chemical."""
+    st.markdown(structures.html_for(name, zoom), unsafe_allow_html=True)
+    for head, text in structures.bonding(name):
+        st.markdown(f"**{head}.** {text}")
+    st.markdown(f"**In water.** {structures.in_water(name)}")
+    st.caption("Lines are bonds and dots are lone pairs of electrons. The drawings are flat, so they do not show the real 3D shape.")
+    st.markdown("Learn more: " + " \u00b7 ".join(f"[{t}]({u})" for t, u in structures.links(name)))
+
+
+@st.dialog("Structure and bonding", width="large")
+def structure_dialog(name, formula):
+    st.markdown(f"**{name[0].upper() + name[1:]}** ({formula})")
+    structure_notes(name, 1.7)
 
 
 def mute_temp():
@@ -262,6 +279,15 @@ def main():
         blocked = bool(notes) and pick not in st.session_state.cleared
         if blocked:
             hazard_dialog(pick, c["formula"], notes)
+        if pick:
+            f = c["formula"]
+            st.markdown(f"**Molecular weight: {store.masses(pick)[0]:.2f} g/mol**")
+            st.caption(structures.mass_steps(f))
+            if pick in structures.MADE_OF and structures.check(pick, f):
+                with st.expander("Structure and bonding"):
+                    if st.button("Larger view", key="struct_big", width="stretch"):
+                        structure_dialog(pick, f)
+                    structure_notes(pick)
         by = st.radio("Amount by", ["Mass (g)", "Volume (mL)"], horizontal=True)
         molarity = None
         if by == "Mass (g)":
@@ -292,9 +318,8 @@ def main():
             st.session_state.eq_focus = None
             st.rerun()
         if pick:
-            M = store.masses(pick)[0]
             dens = f"; density {c['density']:g} g/mL" if c.get("density") else ""
-            st.caption(f"{by_kind.get(c['kind'], c['kind'])}; M = {M:.3f} g/mol; assay {c['assay']*100:g}%{dens}. {c['note']}")
+            st.caption(f"{by_kind.get(c['kind'], c['kind'])}; assay {c['assay']*100:g}%{dens}. {c['note']}")
         st.divider()
         st.header("3. Solution locker")
         with st.expander("Save or reuse a named solution"):

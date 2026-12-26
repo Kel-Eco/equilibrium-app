@@ -17,6 +17,7 @@ import activity
 from activity import debye_A
 import pss78
 import air_co2
+import ph_scales
 
 R_GAS = 8.314462618
 SW_SALT = "sulfuric acid (2nd step)"
@@ -530,7 +531,7 @@ class Beaker:
         for k in ("Pitzer", "SIT", "Davies"):
             try:
                 r = self._solve(w, k)
-                out[k] = {"pH": r["pH"], "I": r["I"], "confidence": self._confidence(r)[0], "gamma": r["gamma"], "molality": r["molality"], "core": r}
+                out[k] = {"pH": r["pH"], "ph_scales": ph_scales.scales(r["pH"], r["molality"], self.mass_fraction_dissolved()), "I": r["I"], "confidence": self._confidence(r)[0], "gamma": r["gamma"], "molality": r["molality"], "core": r}
             except RuntimeError as e:
                 out[k] = {"error": str(e)}
         return out
@@ -575,7 +576,8 @@ class Beaker:
                 mass_i = float("nan")
             rows.append({"species": i, "charge": res["charges"].get(i, 0), "mol/L": c_i, "mol/kg water": v,
                          "mass conc. (mg/L)": mass_i * 1000.0, "activity coeff.": res["gamma"].get(i, 1.0)})
-        out = {"pH": res["pH"], "pH_total": res["pH_total"] - math.log10(1 - self.mass_fraction_dissolved()) if res["pH_total"] is not None else None, "I": I, "I_molar": I * w_kg / (vol / 1000.0), "kappa_mScm": kappa, "kappa_raw": kappa_raw,
+        ph = ph_scales.scales(res["pH"], m, self.mass_fraction_dissolved())
+        out = {"pH": res["pH"], "pH_total": ph["Total"] if res["pH_total"] is not None else None, "ph_scales": ph, "I": I, "I_molar": I * w_kg / (vol / 1000.0), "kappa_mScm": kappa, "kappa_raw": kappa_raw,
                "volume_mL": vol, "density": dens, "model": res["model"], "confidence": conf, "conf_note": conf_note,
                "species": rows, "gap": gap, "gap_pairs": gap_pairs, "lone": self._lone_acids(res) if res["model"] == "Pitzer" else [], "why": why, "auto": self.model_choice == "auto", "trace": list(res["trace"]),
                "T": self.T,

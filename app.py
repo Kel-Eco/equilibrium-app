@@ -13,6 +13,7 @@ from ui_svg import D as ANIM_SECONDS
 from references import REFERENCES, used
 import air_co2
 import co2_star
+import ph_scales
 import pss78
 import datadir
 import math
@@ -79,6 +80,9 @@ COLUMN_NODE = {"charge": "charge_balance", "mol/L": "conc", "mass conc. (mg/L)":
 PH_HELP = ("pH is defined from the activity of H\u207a, using mol per kg of water: pH = \u2212log\u2081\u2080(m \u00d7 \u03b3). Mol/kg does not change when the "
            "solution warms and expands, and the activity models are fitted in it. Working in mol/L, with the activity coefficient converted to match, "
            "changes pH by only about 0.001 at 25 \u00b0C.")
+SCALE_HELP = ("Total is the standard scale in oceanography: free H\u207a plus H\u207a held by sulfate. Seawater also counts H\u207a held by fluoride. Free counts only free "
+              "H\u207a. H\u207a activity multiplies free H\u207a by the model's activity coefficient, so it depends on the model. "
+              "These are four ways to report the same solution.")
 MODEL_HELP = ("How the app corrects for ions affecting each other. Automatic uses Davies in dilute solutions, Pitzer when published constants cover the main "
               "ions, and SIT otherwise. It chooses again after every addition. Pick a model to keep it fixed.")
 METRIC_NODE = {"pH": "pH", "kappa": "conductivity", "T": "temperature", "I": "ionic_strength", "V": "density", "rho": "density"}
@@ -101,6 +105,13 @@ def node_for_cell(species, column, N):
     return COLUMN_NODE.get(column)
 
 
+def scale_for(r):
+    """pH scale on display: chosen by the visitor for seawater, activity for everything else."""
+    if (r.get("fill") or {}).get("S", 0) > 0:
+        return st.session_state.get("ph_scale") or "Total"
+    return ph_scales.ACTIVITY
+
+
 def switch_note(b, r):
     """A message when the last addition made the app change activity model, with the part of the pH change that comes from the switch."""
     prev, la = st.session_state.get("prev_result"), b.last_add
@@ -109,8 +120,10 @@ def switch_note(b, r):
     if not prev["adds"] and prev["fill"]["S"] == 0:
         return None                                        # plain water: nothing to compare
     try:
-        d = r["pH"] - b._solve(b.water_g / 1000.0, prev["model"])["pH"]
-        part = f"With {prev['model']}, the pH would read {r['pH'] - d:.2f} instead of {r['pH']:.2f}. That difference of {abs(d):.2f} comes from the change of model, not from the chemistry."
+        old, sc = b._solve(b.water_g / 1000.0, prev["model"]), scale_for(r)
+        now = r["ph_scales"][sc]
+        d = now - ph_scales.scales(old["pH"], old["molality"], b.mass_fraction_dissolved())[sc]
+        part = f"With {prev['model']}, the pH would read {now - d:.2f} instead of {now:.2f}. That difference of {abs(d):.2f} comes from the change of model, not from the chemistry."
     except RuntimeError:
         part = "The earlier model cannot solve this mixture."
     return {"key": "switch", "level": "info", "title": f"Model changed from {prev['model']} to {r['model']}",
@@ -242,7 +255,7 @@ def main():
                 spick = st.selectbox("Saved solution", found, key="sol_pick")
                 sol = solstore.get(spick)
                 snap = sol["snapshot"]
-                st.caption(f"{sol.get('notes') or 'No notes.'}  \nWhen saved: pH {snap['pH']:.2f}, I = {snap['I']:.3g} mol/kg, "
+                st.caption(f"{sol.get('notes') or 'No notes.'}  \nWhen saved: pH {snap['pH']:.2f} (H\u207a activity), I = {snap['I']:.3g} mol/kg, "
                            f"{snap['kappa_mScm']:.3g} mS/cm, {snap['T']:.1f} \u00b0C, {snap['volume_mL']:.0f} mL "
                            f"({snap['model']}, {snap['confidence']}). Recipe: {len(sol['recipe'])} additions.")
                 sv = st.number_input("Volume to add as a reagent (mL)", 0.0, 1500.0, 10.0, 1.0, key="sol_vol")
@@ -317,9 +330,13 @@ def main():
             color = BADGE.get(r["confidence"], "#555")
             st.markdown(f"<span style='background:{color};color:white;padding:3px 10px;border-radius:10px'>"
                         f"{r['model']} model \u00b7 confidence: {r['confidence']}</span> &nbsp; {r['conf_note']}", unsafe_allow_html=True)
+            ocean = (r.get("fill") or {}).get("S", 0) > 0
+            if ocean:
+                st.segmented_control("pH scale", ph_scales.SCALES, default="Total", key="ph_scale", help=SCALE_HELP)
+            scale = scale_for(r)
             m1, m2, m3 = st.columns(3)
             m4, m5, m6 = st.columns(3)
-            m1.metric("pH (\u2212log a\u2095)", f"{r['pH']:.2f}", help=PH_HELP)
+            m1.metric(ph_scales.LABEL[scale], f"{r['ph_scales'][scale]:.2f}", help=SCALE_HELP if ocean else PH_HELP)
             if r["kappa_mScm"] >= 0.01:
                 m2.metric("Conductivity (mS/cm)", f"{r['kappa_mScm']:.3f}")
             else:
@@ -330,12 +347,12 @@ def main():
             m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}")
             for col, key in ((m1, "pH"), (m2, "kappa"), (m3, "T"), (m4, "I"), (m5, "V"), (m6, "rho")):
                 if col.button("\u0192 equation", key=f"eqb_{key}", help="Show the equation behind this value"):
-                    st.session_state.eq_focus, st.session_state.eq_from = METRIC_NODE[key], "value"
+                    st.session_state.eq_focus, st.session_state.eq_from = ph_scales.NODE[scale] if key == "pH" else METRIC_NODE[key], "value"
             extra = [f"Ionic strength per litre of solution: {r['I_molar']:.4g} mol/L."]
-            if r.get("pH_total") is not None:
-                ocean = (r.get("fill") or {}).get("S", 0) > 0
-                extra.insert(0, f"**Seawater pH (total scale): {r['pH_total']:.2f}.** Oceanographers report this one; the large number above is \u2212log of the H\u207a activity." if ocean
-                             else f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}.")
+            if ocean:
+                extra.insert(0, "The same solution on the other pH scales: " + ", ".join(f"{k} {v:.2f}" for k, v in r["ph_scales"].items() if k != scale) + ".")
+            elif r.get("pH_total") is not None:
+                extra.insert(0, f"pH on the total scale (includes HSO\u2084\u207b): {r['pH_total']:.2f}.")
             if extra:
                 st.caption(" ".join(extra))
             st.segmented_control("Activity model", ["Automatic", "Pitzer", "SIT", "Davies"], default="Automatic", key="model_sel", help=MODEL_HELP)
@@ -344,8 +361,8 @@ def main():
                 ions = [x["species"] for x in r["species"] if x["charge"] != 0][:4]
                 ions += [] if "H+" in ions else ["H+"]
                 st.dataframe(pd.DataFrame([{"model": k + (" (in use)" if k == r["model"] else ""), **(
-                    {"pH": f"{v['pH']:.3f}", "confidence": v["confidence"], **{f"\u03b3 {i}": f"{v['gamma'].get(i, 1):.3f}" for i in ions}} if "pH" in v
-                    else {"pH": "did not solve"})} for k, v in comp.items()]), hide_index=True, width="stretch")
+                    {ph_scales.LABEL[scale] if ocean else "pH": f"{v['ph_scales'][scale]:.3f}", "confidence": v["confidence"], **{f"\u03b3 {i}": f"{v['gamma'].get(i, 1):.3f}" for i in ions}} if "pH" in v
+                    else {ph_scales.LABEL[scale] if ocean else "pH": "did not solve"})} for k, v in comp.items()]), hide_index=True, width="stretch")
                 st.caption("\u03b3 is the activity coefficient: effective concentration divided by actual concentration.")
 
     if r:

@@ -309,7 +309,8 @@ def build_tree(res):
              "(The linked Pauling page is about charge on atoms in ionic structures, a related but different idea.)")
     N["pH"] = _N(
         "pH",
-        "Acidity on the activity scale, which is what a pH electrode reports after calibration.",
+        "Acidity on the activity scale. In dilute solutions it is close to what an electrode calibrated with ordinary buffers reads. In seawater it depends on the "
+        "model, so the total scale is used there.",
         ["a_H = m_H × γ_H", "pH = −log₁₀ a_H"],
         [("a_H", "H⁺ activity", "—"), ("m_H", "free H⁺ molality", "mol/kg"), ("γ_H", "H⁺ activity coefficient", "—")],
         needs=["charge_balance", "gamma"], value=_tv(tr, "pH"))
@@ -324,6 +325,13 @@ def build_tree(res):
              ("w", "mass fraction of dissolved solids; converts per kg of water to per kg of solution", "—")],
             needs=["charge_balance"])
         roots.append("pH_total")
+    if (res.get("fill") or {}).get("S", 0) > 0:
+        w = ("w", "mass fraction of dissolved solids; converts per kg of water to per kg of solution", "—")
+        N["pH_free"] = _N("pH (free scale)", "Counts only free H⁺, as a concentration.", ["pH_F = −log₁₀ [m_H (1 − w)]"],
+                          [("pH_F", "pH on the free scale", "—"), ("m_H", "free H⁺ molality", "mol/kg"), w], needs=["charge_balance"])
+        N["pH_sws"] = _N("pH (seawater scale)", "Counts free H⁺ plus H⁺ held by sulfate and by fluoride.", ["pH_SWS = −log₁₀ [(m_H + m_HSO4 + m_HF) (1 − w)]"],
+                         [("pH_SWS", "pH on the seawater scale", "—"), ("m_H, m_HSO4, m_HF", "molalities of H⁺, bisulfate and hydrogen fluoride", "mol/kg"), w], needs=["charge_balance"])
+        roots += ["pH_free", "pH_sws"]
 
     if res.get("adds"):
         _thermal(N, res, roots, pitzer)
@@ -523,6 +531,10 @@ def _worked(N, res, pitzer):
                            + f" = {total:.3g}  (≈ 0)"]
     aH = m["H+"] * gam["H+"]
     W["pH"] = [f"a_H = {m['H+']:.4g} × {gam['H+']:.4f} = {aH:.4g}", f"pH = −log₁₀({aH:.4g}) = {-math.log10(aH):.4f}"]
+    if "pH_free" in N:
+        s, k = res["ph_scales"], 1 - c["frac"]
+        W["pH_free"] = [f"pH_F = −log₁₀[{m['H+']:.4g} × {k:.4f}] = {s['Free']:.4f}"]
+        W["pH_sws"] = [f"pH_SWS = −log₁₀[({m['H+']:.4g} + {m.get('HSO4-', 0):.4g} + {m.get('HF', 0):.4g}) × {k:.4f}] = {s['Seawater']:.4f}"]
     if "pH_total" in N:
         mHS = m.get("HSO4-", 0)
         W["pH_total"] = [f"pH_T = −log₁₀[({m['H+']:.4g} + {mHS:.4g}) × (1 − {c['frac']:.4f})] = {-math.log10((m['H+'] + mHS) * (1 - c['frac'])):.4f}"]
@@ -640,6 +652,9 @@ def report_text(res, beaker, refs_dict):
     L += ["", "RESULTS", f"  pH (-log a_H): {res['pH']:.3f}"]
     if res.get("pH_total") is not None:
         L.append(f"  pH total scale: {res['pH_total']:.3f}")
+    if (res.get("fill") or {}).get("S", 0) > 0:
+        L.append(f"  pH seawater scale: {res['ph_scales']['Seawater']:.3f}")
+        L.append(f"  pH free scale: {res['ph_scales']['Free']:.3f}")
     L += [f"  Conductivity: {res['kappa_mScm']:.4g} mS/cm", f"  Ionic strength: {res['I']:.4g} mol/kg water ({res['I_molar']:.4g} mol/L)",
           f"  Activity model: {res['model']}   Confidence: {res['confidence']} {res['conf_note']}", "",
           "SPECIES", f"  {'species':10s} {'charge':>6s} {'mol/L':>12s} {'mol/kg water':>14s} {'mg/L':>13s} {'gamma':>8s}"]

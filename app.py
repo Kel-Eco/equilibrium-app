@@ -164,10 +164,11 @@ def main():
         if kind != "Deionized water":
             mode = st.radio("Set by", ["Salinity", "Conductivity"], horizontal=True)
             if mode == "Salinity":
-                S = st.slider("Practical salinity", 0.0, 40.0, 35.0, 0.1)
+                S = st.number_input("Practical salinity (0\u201340)", 0.0, 40.0, 35.0, 0.5, format="%.2f", help="Type any value, or use the buttons to change it by 0.5.")
             else:
-                c = st.slider("Conductivity at the temperature above (mS/cm)", 0.0,
-                              float(round(pss78.conductivity(40.0, T), 2)), float(round(pss78.conductivity(35.0, T), 2)), 0.05)
+                c = st.number_input("Conductivity at the temperature above (mS/cm)", 0.0,
+                              float(round(pss78.conductivity(40.0, T), 2)), float(round(pss78.conductivity(35.0, T), 2)), 0.5, format="%.2f",
+                              help="Type any value, or use the buttons to change it by 0.5. The highest value allowed is the conductivity at salinity 40.")
                 S = pss78.salinity(c, T) if c > 0 else 0.0
                 S = min(max(S, 0.0), 40.0)
             if kind == "Natural seawater":

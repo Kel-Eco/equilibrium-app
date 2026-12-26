@@ -9,7 +9,8 @@ import equations
 from ui_svg import beaker_svg
 from datetime import datetime
 import time
-from ui_svg import D as ANIM_SECONDS
+from ui_svg import D as ANIM_SECONDS, D_SHORT as ANIM_SHORT
+import temp_explain
 import temp_graph
 from references import REFERENCES, used
 import air_co2
@@ -63,6 +64,26 @@ def hazard_dialog(name, formula, notes):
     if b.button("Choose another", width="stretch"):
         st.session_state.pick_n += 1           # a new widget key empties the list selection
         st.rerun()
+
+
+def mute_temp():
+    st.session_state.temp_msgs = not st.session_state.temp_mute
+
+
+@st.dialog("Temperature change", width="large")
+def temp_dialog(x):
+    """Explains the last temperature change. Clears with the button, the X or a tap outside."""
+    st.markdown(f"**{x['title']}**")
+    st.markdown(temp_explain.markdown(x))
+    st.checkbox("Don't show temperature messages again", key="temp_mute", on_change=mute_temp,
+                help="You can turn them back on under the hot plate temperature.")
+    cols = st.columns(3)
+    if cols[0].button("Got it", type="primary", width="stretch"):
+        st.rerun()
+    for col, lab, nd in ((cols[1], "pKa equation", "pka"), (cols[2], "Conductivity equation", "conductivity")):
+        if nd in x["nodes"] and col.button(f"\u0192 {lab}", key=f"tx_{nd}", width="stretch"):
+            st.session_state.eq_focus, st.session_state.eq_from = nd, "value"
+            st.rerun()
 
 
 def show_equation(N, node, key):
@@ -137,7 +158,9 @@ def set_heat(b):
     T = st.session_state.heat_T
     if T is not None and abs(T - b.T) > 0.004:
         try:
+            step = abs(T - b.T)
             b.set_temperature(T)
+            st.session_state.temp_show = step >= temp_explain.POPUP_MIN and st.session_state.get("temp_msgs", True)
             st.session_state.plate_error = None
         except (ValueError, RuntimeError) as e:
             st.session_state.plate_error = str(e)
@@ -157,6 +180,9 @@ def plate_controls(b):
     st.session_state.heat_T = round(b.T, 2)
     st.number_input("Hot plate temperature (\u00b0C)", 0.0, max(50.0, math.ceil(b.T)), step=1.0, format="%.2f", key="heat_T", on_change=set_heat, args=(b,),
                     help="Heats or cools the whole solution to this temperature. Type a value, or use the buttons to change it by 1 \u00b0C. Undo last reverses it.")
+    st.session_state.explain_temp = st.session_state.get("temp_msgs", True)
+    st.toggle("Explain temperature changes", key="explain_temp", on_change=lambda: st.session_state.update(temp_msgs=st.session_state.explain_temp),
+              help=f"Opens a short explanation after a change of {temp_explain.POPUP_MIN:.0f} \u00b0C or more. The latest one is always kept under About these numbers.")
     st.session_state.lid = OPEN if b.open_air else SEALED
     st.segmented_control("Beaker", [SEALED, OPEN], required=True, key="lid", on_change=set_lid, args=(b,),
                          help="Sealed: no CO\u2082 moves in or out. Open to air: dissolved CO\u2082 is matched to the air after every change, which would take hours to days in a real beaker.")
@@ -354,6 +380,9 @@ def main():
             comp = b.compare()
             r["uses"], r["methods"] = used(r, b, [v["core"] for v in comp.values() if "core" in v])
     N, roots = equations.build_tree(r) if r else ({}, [])
+    temp_x = None
+    if r and not delay and b.last_change and abs(b.last_change["res"]["T"] - r["T"]) > 0.004:
+        temp_x = {**temp_explain.explain(b.last_change["res"], r, scale_for(r)), "nodes": set(N)}
     WIDTHS = [2, 3]
 
     # row 1: beaker | headline numbers
@@ -463,6 +492,9 @@ def main():
         with left:
             if not delay:
                 st.markdown("**About these numbers**")
+                if temp_x:
+                    if st.button(temp_x["title"], icon=":material/thermostat:", key="temp_open", width="stretch", help="Shows the explanation of the last temperature change again."):
+                        st.session_state.temp_show, st.session_state.temp_now = True, True
                 if not r["messages"]:
                     st.markdown("Nothing to flag for this mixture.")
                 for m in r["messages"]:
@@ -547,9 +579,17 @@ def main():
                     st.error(str(e))
 
 
+    st.session_state.temp_x, st.session_state.anim_on = temp_x, bool(anim)
     return delay
 
 
 if main():                                  # the animation is playing: hold the old table, then show the new one
     time.sleep(ANIM_SECONDS)
     st.rerun()
+elif st.session_state.get("temp_show"):
+    if st.session_state.anim_on and not st.session_state.get("temp_now"):
+        time.sleep(ANIM_SHORT)                 # let the thermometer finish moving
+    st.session_state.temp_show = st.session_state.temp_now = False
+    if st.session_state.temp_x:
+        st.session_state.temp_mute = not st.session_state.get("temp_msgs", True)
+        temp_dialog(st.session_state.temp_x)

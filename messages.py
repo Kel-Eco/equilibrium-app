@@ -60,7 +60,7 @@ def build(res, beaker):
         add("sw_air", "info", "Open to the air" if res["open_air"] else "Sealed: no CO\u2082 moves in or out",
             (f"Dissolved CO\u2082 is matched to air at {co2['ppm']:g} ppm after every change. A real beaker needs hours to days to get there. "
              "Evaporation and the loss of other gases are not modeled. " if res["open_air"] else
-             f"The solution was last in equilibrium with air at {co2['ppm']:g} ppm CO\u2082 and {co2['T']:.1f} \u00b0C. The total carbon has not changed with the air since then. ")
+             f"The solution was last in equilibrium with air at {co2['ppm']:g} ppm CO\u2082 and {co2['T']:.1f} \u00b0C. The total carbon has not changed with the air since then. The air space under the lid and any change in pressure are ignored. ")
             + (f"The starting seawater had an alkalinity of {nat['alk'] * (1 - nat['S'] / 1000) * 1000:.2f} mmol per kg of seawater. "
                "Minor pairs such as MgF\u207a, which holds about a third of the fluoride in real seawater, are left out." if nat else ""), "air_co2")
     if seawater and not nat:

@@ -14,6 +14,7 @@ from locker import Locker
 from compounds import CompoundStore, WATER_M, species_mass
 from pitzer import pK_vant_hoff, pKw
 import activity
+import heat
 from activity import debye_A
 import pss78
 import copy
@@ -37,7 +38,6 @@ NAT35 = {"Na+": 0.4860597, "Mg+2": 0.0547421, "Ca+2": 0.0106568, "K+": 0.0105797
 NAT35_ACIDS = {"sulfuric acid (2nd step)": 0.0292643, "boric acid": 0.0004303, "hydrofluoric acid": 0.0000708}
 
 # Rough thermal constants (approximate, from memory)
-H_NEUT_kJ = -55.8          # H+ + OH- -> H2O, kJ per mol
 CP_WATER = 4.18            # J g-1 K-1
 CP_SALT = 5.4              # cp = CP_WATER - CP_SALT * (mass fraction dissolved); about 3.99 for seawater
 
@@ -90,7 +90,6 @@ class Beaker:
         self.fill_info = None
         self.kappa_factor = 1.0
         self.adds = []         # one record per addition (heat, temperature change, worked-number strings)
-        self.A_rem, self.B_rem = 0.0, 0.0     # unreacted acid / base equivalents, for the neutralisation heat
         self.last_add = None   # drives the pour animation
         self.recipe = []       # ordered operations, so a finished solution can be saved and replayed
         self.components = set()  # names of every compound that has gone into the beaker (for hazard notes)
@@ -104,12 +103,12 @@ class Beaker:
 
     def _snapshot(self):
         return (self.water_g, self.dissolved_g, dict(self.acids), dict(self.ions), list(self.log),
-                self.fill_info, self.kappa_factor, self.T, self.T0, [dict(a) for a in self.adds], self.A_rem, self.B_rem,
+                self.fill_info, self.kappa_factor, self.T, self.T0, [dict(a) for a in self.adds],
                 [dict(o) for o in self.recipe], set(self.components), self.T_ref, self.heat_from, self.open_air, self.air_ppm, self.air, self._fill_state)
 
     def _restore(self, s):
         (self.water_g, self.dissolved_g, self.acids, self.ions, self.log, self.fill_info, self.kappa_factor,
-         self.T, self.T0, self.adds, self.A_rem, self.B_rem, self.recipe, self.components,
+         self.T, self.T0, self.adds, self.recipe, self.components,
          self.T_ref, self.heat_from, self.open_air, self.air_ppm, self.air, self._fill_state) = s
         self.last_add = self.last_change = None
 
@@ -138,7 +137,7 @@ class Beaker:
         if T_C is not None:
             self.T0 = float(T_C)                          # the fill temperature is the starting temperature
         self.T = self.T_ref = self.T0
-        self.adds, self.A_rem, self.B_rem, self.last_add = [], 0.0, 0.0, None
+        self.adds, self.last_add = [], None
         self.heat_from, self.open_air, self.air, self._fill_state, self.last_change = 0, False, None, None, None
         if co2_ppm is not None and not 1 <= float(co2_ppm) <= 100000:
             raise ValueError("CO2 in the air must be between 1 and 100,000 ppm.")
@@ -310,24 +309,43 @@ class Beaker:
                 pass
         return out
 
+    def _side(self, comp=None, factor=1.0):
+        """Species amounts at the present temperature, for the heat balance. comp: a saved solution's composition. None if it cannot be solved."""
+        c = self
+        if comp:
+            c = copy.copy(self)
+            c.acids, c.ions, c.water_g, c.dissolved_g = dict(comp["acids"]), dict(comp["ions"]), comp["water_g"], comp["dissolved_g"]
+        w = c.water_g / 1000.0
+        try:
+            return heat.Side(c._pick(w)[0], w, factor)
+        except RuntimeError:
+            return None
+
+    def _reaction_heat(self, old, brought=None, reagent=None):
+        """{'kJ', 'parts', 'unknown', 'ok'} for the reactions after an addition, at the temperature before it and before any CO2 exchange."""
+        new = self._side()
+        if old is None or new is None or (brought is None and reagent is None):
+            return {"kJ": 0.0, "parts": [], "unknown": [], "ok": False}
+        kJ, parts, unknown = heat.reactions(old, new, brought, reagent)
+        return {"kJ": kJ, "parts": parts, "unknown": unknown, "ok": True}
+
     def _apply(self, compound, mol, solute_g, water_g, label, kind, amount, calc_str):
         c = self.store.get(compound)
         self._history.append(self._snapshot())
         v_before, T_before = self.volume_mL(), self.T
-        # --- heat: heat of solution of the product as supplied, plus neutralisation of acid and base equivalents
-        a_eq, b_eq = c.get("acid_eq", 0.0) * mol, c.get("base_eq", 0.0) * mol
-        ca, cb = min(self.A_rem, b_eq), min(self.B_rem, a_eq)       # new base meets old acid, new acid meets old base
-        cancel = ca + cb
-        self.A_rem += a_eq - cb - ca
-        self.B_rem += b_eq - cb - ca
+        brought = {"acids": {k: n * mol for k, n in c["acids"].items()}, "ions": {k: n * mol for k, n in c["ions"].items()},
+                   "water_g": water_g, "solute_g": solute_g}
+        old = self._side()
         dH = c.get("dH_soln_kJ")
-        q_kJ = (dH * mol if dH is not None else 0.0) + H_NEUT_kJ * cancel
         for ac, n in c["acids"].items():
             self.acids[ac] = self.acids.get(ac, 0.0) + n * mol
         for i, n in c["ions"].items():
             self.ions[i] = self.ions.get(i, 0.0) + n * mol
         self.dissolved_g += solute_g
         self.water_g += water_g
+        # heat: dissolving the product as supplied, plus every reaction that follows (from the species before and after)
+        rxn = self._reaction_heat(old, brought=brought)
+        q_kJ = (dH * mol if dH is not None else 0.0) + rxn["kJ"]
         m_tot = self.water_g + self.dissolved_g
         cp = cp_solution(self.mass_fraction_dissolved())
         dT = -q_kJ * 1000.0 / (m_tot * cp)
@@ -336,7 +354,7 @@ class Beaker:
         self.last_change = None
         vol = self.volume_mL()
         self.adds.append({"compound": compound, "formula": c["formula"], "mol": mol, "calc": calc_str, "dH": dH,
-                          "cancel": cancel, "q_kJ": q_kJ, "dT": dT, "T_after": self.T, "cp": cp, "mass_g": m_tot})
+                          "rxn": rxn, "q_kJ": q_kJ, "dT": dT, "T_after": self.T, "cp": cp, "mass_g": m_tot})
         self.log.append(label + f": {mol:.5g} mol; {self.T:.2f} \u00b0C ({dT:+.2f})" + self._air_note())
         if dH is None:
             self.log[-1] += "  [no heat-of-solution value stored for this chemical; its own heat is not included]"
@@ -345,8 +363,7 @@ class Beaker:
         self._anim_id += 1
         self.last_add = {"id": self._anim_id, "kind": kind, "amount": amount, "v_before": v_before, "v_after": vol,
                          "T_before": T_before, "T_after": self.T, "name": compound,
-                         "brought": {"acids": {k: n * mol for k, n in c["acids"].items()}, "ions": {k: n * mol for k, n in c["ions"].items()},
-                                     "water_g": water_g, "solute_g": solute_g}}
+                         "brought": brought}
 
     def add(self, compound, mass_g):
         """Add a weighed amount (g of the product as supplied, i.e. including its assay)."""
@@ -408,12 +425,12 @@ class Beaker:
     def composition(self):
         """Everything needed to use this beaker's contents as a reagent later (totals, not species)."""
         return {"acids": dict(self.acids), "ions": dict(self.ions), "water_g": self.water_g, "dissolved_g": self.dissolved_g,
-                "volume_mL": self.volume_mL(), "A_rem": self.A_rem, "B_rem": self.B_rem, "T": self.T}
+                "volume_mL": self.volume_mL(), "T": self.T}
 
     def add_solution(self, sol, volume_mL):
         """Add volume_mL of a saved solution (a dict from SolutionStore). Its totals are scaled by volume and the
         speciation is re-solved here. The reagent is taken to be at the beaker's starting temperature; no heat of mixing
-        is included, only neutralisation of any unreacted acid/base equivalents."""
+        is included, only the heat of the reactions between the two solutions."""
         if self.water_g <= 0:
             raise ValueError("Fill the beaker first.")
         if volume_mL <= 0:
@@ -422,18 +439,16 @@ class Beaker:
         f = volume_mL / comp["volume_mL"]
         self._history.append(self._snapshot())
         v_before, T_before = self.volume_mL(), self.T
-        a_eq, b_eq = f * comp["A_rem"], f * comp["B_rem"]
-        ca, cb = min(self.A_rem, b_eq), min(self.B_rem, a_eq)
-        cancel = ca + cb
-        self.A_rem += a_eq - cb - ca
-        self.B_rem += b_eq - cb - ca
-        q_kJ = H_NEUT_kJ * cancel
+        old = self._side()
+        reagent = self._side(comp, f)
         for k, v in comp["acids"].items():
             self.acids[k] = self.acids.get(k, 0.0) + f * v
         for k, v in comp["ions"].items():
             self.ions[k] = self.ions.get(k, 0.0) + f * v
         self.water_g += f * comp["water_g"]
         self.dissolved_g += f * comp["dissolved_g"]
+        rxn = self._reaction_heat(old, reagent=reagent)
+        q_kJ = rxn["kJ"]
         m_tot = self.water_g + self.dissolved_g
         cp = cp_solution(self.mass_fraction_dissolved())
         dT = -q_kJ * 1000.0 / (m_tot * cp)
@@ -444,7 +459,7 @@ class Beaker:
         name = sol["name"]
         self.adds.append({"compound": f"saved solution: {name}", "formula": f"[{name}]", "mol": 0.0,
                           "calc": f"{volume_mL:g} mL of saved solution '{name}' = {f:.4g} x the saved volume ({comp['volume_mL']:.0f} mL); totals scaled by that factor",
-                          "dH": 0.0, "cancel": cancel, "q_kJ": q_kJ, "dT": dT, "T_after": self.T, "cp": cp, "mass_g": m_tot})
+                          "dH": 0.0, "rxn": rxn, "q_kJ": q_kJ, "dT": dT, "T_after": self.T, "cp": cp, "mass_g": m_tot})
         self.log.append(f"Added {volume_mL:g} mL of saved solution '{name}': {self.T:.2f} \u00b0C ({dT:+.2f}); no heat of mixing included" + self._air_note())
         if vol > CAPACITY_mL:
             self.log[-1] += f"  [volume now {vol:.0f} mL, beaker overflows]"

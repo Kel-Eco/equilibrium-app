@@ -115,6 +115,10 @@ REFERENCES = {
              "diffusion coefficients. Both read from the table at aqion.de/en/site/diffusion-coefficients.",
         doi="", status="implemented", used_for="Check on limiting ion conductivities; the values used agree within 4 %, except where replaced "
              "by the table value. H2PO4- and HPO4(2-) follow Vanysek; PHREEQC is about 10 % lower."),
+    "CODATA1989": dict(
+        cite="Cox, J.D., Wagman, D.D. and Medvedev, V.A. (1989) CODATA Key Values for Thermodynamics. Hemisphere, New York. Used with the "
+             "NIST value for liquid H2SO4 (-814.0 kJ/mol).",
+        doi="", status="implemented", used_for="Heat of dissolving sulfuric acid to H+ and HSO4-, and the heat of forming water from H+ and OH-."),
     "Parker1965": dict(
         cite="Parker, V.B. (1965) Thermal properties of aqueous uni-univalent electrolytes. NSRDS-NBS 2. Values read from reproductions of the "
              "CRC Handbook table that is based on it.",
@@ -287,6 +291,8 @@ def used(res, beaker, cores):
         c = S["compounds"].get(n, {})
         if c.get("dH_soln_kJ") is not None and c.get("dH_ref"):
             add(c["dH_ref"], f"heat of solution of {n}")
+    if any(k == "water" and abs(q) > 0.01 for x in res["adds"] for k, _, q in x["rxn"]["parts"]):
+        add("CODATA1989", "heat of forming water from H\u207a and OH\u207b")
     add("UNESCO1983", "density of pure water")
     f = res.get("fill")
     if f and f["S"] > 0:
@@ -306,7 +312,7 @@ def used(res, beaker, cores):
     methods.append(("Conductivity", "Ion conductivities are added up, then corrected with a curve fitted to NaCl and 2 % per \u00b0C. Rough in acids and concentrated solutions."))
     methods.append(("Solution density", "Pure water plus 0.75 kg/m\u00b3 for each gram of solute per kg of solution, whatever the solute."))
     if res["adds"]:
-        methods.append(("Temperature", "Heat balance with no heat loss, neutralization at \u221255.8 kJ/mol and an approximate heat capacity."))
+        methods.append(("Temperature", "Heat balance with no heat loss, reaction heats from the species before and after, and an approximate heat capacity."))
     methods.append(("Water autoionization", "pKw = 4470.99/T \u2212 6.0875 + 0.01706 T. The original source of this fit has not been confirmed."))
     methods.append(("Debye\u2013H\u00fcckel slope", "A curve through standard values at 0, 25 and 50 \u00b0C."))
     return [(key, v) for key, v in out.items()], methods

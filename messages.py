@@ -99,6 +99,10 @@ def build(res, beaker):
     if res["heat_missing"]:
         add("heat_missing", "info", "Temperature change is incomplete",
             "No heat of solution is stored for " + ", ".join(dict.fromkeys(res["heat_missing"])) + ", so its own heating or cooling is left out.", "heat")
+    unk = list(dict.fromkeys(k for a in res["adds"] for k in a["rxn"]["unknown"]))
+    if unk:
+        add("rxn_heat", "info", "Some reaction heat is left out",
+            "No published heat of reaction is stored for " + ", ".join(unk) + ". The real temperature change may differ.", "heat")
     if res["adds"] and abs(res["dT_total"]) > 2:
         add("adiabatic", "info", "Temperature is an estimate",
             "It assumes no heat escapes from the beaker. A real beaker warms or cools less than this and then drifts back to room temperature.", "temperature")

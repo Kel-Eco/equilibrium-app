@@ -75,6 +75,9 @@ def apply(locker, store):
         if n in store.data["compounds"]:
             r = store.data["compounds"][n]
             put(r, "dH_soln_kJ", dh); put(r, "dH_ref", PARK)
+    if "sulfuric acid (98 wt%)" in store.data["compounds"]:        # H2SO4(l) -> H+ + HSO4-; the second H+ is counted as a reaction
+        r = store.data["compounds"]["sulfuric acid (98 wt%)"]
+        put(r, "dH_soln_kJ", -72.9); put(r, "dH_ref", "CODATA1989")
     if changed:
         locker.save(); store.save()
     return changed

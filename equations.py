@@ -393,12 +393,12 @@ def _thermal(N, res, roots, pitzer):
         note="Rough linear fit (about 3.99 for seawater); beaker, stir bar and probe heat capacities are ignored.")
     N["heat"] = _N(
         "Heat released or absorbed by each addition",
-        "Dissolving a chemical and neutralising acid with base release or absorb heat. This is the energy that changes the temperature.",
-        ["q = n × ΔH_soln + n_neut × ΔH_neut"],
+        "Dissolving a chemical releases or absorbs heat, and so does every H⁺ that moves from one species to another. This is the energy that changes the temperature.",
+        ["q = n × ΔH_soln + q_reactions", "q_reactions = Σ (n_after − n_before − n_added) × h"],
         [("q", "heat released (negative = released, warms the solution)", "kJ"), ("n", "moles of the chemical added", "mol"),
          ("ΔH_soln", "heat of solution of the product as supplied, into water (rough, from memory, in the compound store)", "kJ/mol"),
-         ("n_neut", "moles of acid equivalents cancelled by base equivalents already in the beaker (or the reverse)", "mol"),
-         ("ΔH_neut", "H⁺ + OH⁻ → H₂O", "−55.8 kJ/mol")],
+         ("h", "heat of forming a species from the fully protonated acid: the sum of its ionization heats; +55.8 for OH⁻, 0 for H⁺", "kJ/mol"),
+         ("n_added", "the chemical in the form it is written in, before it reacts", "mol")],
         note="Heats of solution depend on concentration; one value per chemical is used here. Treat the result as a best guess.")
     N["temperature"] = _N(
         "Solution temperature (adiabatic estimate)",
@@ -557,9 +557,11 @@ def _worked(N, res, pitzer):
 
     if adds:
         W["cp"] = [f"c_p = 4.18 − 5.4 × {c['frac']:.4f} = {c['cp']:.4f} J/g/K"]
-        W["heat"] = [f"{a['formula']}: q = {a['mol']:.4g} mol × ({a['dH']} kJ/mol) + {a['cancel']:.4g} mol × (−55.8 kJ/mol) = {a['q_kJ']:.4g} kJ"
-                     if a["dH"] is not None else f"{a['formula']}: no heat of solution stored (taken as 0); neutralisation {a['cancel']:.4g} mol × (−55.8) = {a['q_kJ']:.4g} kJ"
-                     for a in adds[-8:]]
+        W["heat"] = []
+        for a in adds[-8:]:
+            ds = f"{a['mol']:.4g} mol × ({a['dH']} kJ/mol)" if a["dH"] is not None else "0 (no heat of solution stored)"
+            parts = [f"{k} {q:+.4g}" for k, n, q in a["rxn"]["parts"] if abs(q) > 0.0005]
+            W["heat"].append(f"{a['formula']}: q = {ds} + ({a['rxn']['kJ']:.4g}) = {a['q_kJ']:.4g} kJ" + (f"; reactions: {', '.join(parts)} kJ" if parts else ""))
         W["temperature"] = [f"{a['formula']}: ΔT = −({a['q_kJ']:.4g} × 1000) / ({a['mass_g']:.1f} g × {a['cp']:.3f}) = {a['dT']:+.3f} K  →  {a['T_after']:.2f} °C"
                             for a in adds[res.get("heat_from", 0):][-8:]] + [f"Set to {c['T0']:.2f} °C → now {T:.2f} °C ({T - c['T0']:+.2f} K)"]
     for k, v in W.items():

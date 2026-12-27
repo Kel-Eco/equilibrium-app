@@ -8,10 +8,9 @@ from math import gcd
 
 import ph_scales
 from compounds import formula_counts
+from heat import CARB, PAIRS, Side, as_added
 from equations import show_id as _id
 
-AMM, CARB = "ammonium", "carbonic acid"
-PAIRS = ("MgCO3", "CaCO3")
 NICE = {"carbonic acid": "carbonate", "boric acid": "borate", "phosphoric acid": "phosphate", "hydrofluoric acid": "fluoride", "sulfuric acid (2nd step)": "sulfate"}
 
 
@@ -54,55 +53,11 @@ def _name(s):
     return n
 
 
-class _Side:
-    """Amounts (mol) and charges of one result."""
-
-    def __init__(self, r):
-        c = r["calc"]
-        self.w, self.z = c["w_kg"], c["charges"]
-        self.n = {i: v * c["w_kg"] for i, v in c["molality"].items()}
-        self.sys = {}
-        for s in c["systems"]:
-            u = {i: (1, z) for i, z in zip(s["ids"], s["zs"])}
-            u.update({p["id"]: (p["n"], p["charge"]) for p in s.get("polymers") or []})
-            if s["name"] == CARB:
-                u.update({p: (1, -2) for p in PAIRS if p in self.n})
-            self.sys[s["name"]] = u
-
-    def charge(self, name):
-        return sum(z * self.n.get(i, 0) for i, (k, z) in self.sys.get(name, {}).items())
-
-
-def _as_added(units, n, z):
-    """The forms a chemical is written as: n mol of the acid system with average charge z. {id: mol}"""
-    for i, (k, q) in units.items():
-        if k > 1 and abs(q / k - z) < 0.01:
-            return {i: n / k}
-    mono = sorted(((q, i) for i, (k, q) in units.items() if k == 1 and i not in PAIRS), reverse=True)
-    for (q1, i1), (q0, i0) in zip(mono, mono[1:]):
-        if q0 - 1e-9 <= z <= q1 + 1e-9:
-            f = (z - q0) / (q1 - q0)
-            return {k: v for k, v in ((i1, n * f), (i0, n * (1 - f))) if v > 1e-6 * n}
-    return {mono[0][1] if z > mono[0][0] else mono[-1][1]: n}
-
-
 def ledger(was, now, brought):
     """Where the H+ went. Amounts in mol."""
-    a, b = _Side(was), _Side(now)
-    ions = sum(b.z[i] * n for i, n in brought["ions"].items())
+    a, b = Side(was["calc"], was["calc"]["w_kg"]), Side(now["calc"], now["calc"]["w_kg"])
     acids = {k: v for k, v in brought["acids"].items() if v > 0}
-    left, z = -ions, {}
-    if AMM in acids and len(acids) > 1:
-        z[AMM] = 1.0
-        left -= acids[AMM]
-    rest = [k for k in acids if k not in z]
-    total = sum(acids[k] for k in rest)
-    for k in rest:
-        qs = [q / m for m, q in b.sys[k].values()]
-        z[k] = min(max(qs), max(min(qs), left / total))
-    free = left - sum(z[k] * acids[k] for k in rest)             # > 0: H+ from a strong acid; < 0: OH- from a strong base
-    free = 0.0 if abs(free) < 1e-9 * (abs(ions) + total + 1e-30) else free
-    forms = {k: _as_added(b.sys[k], acids[k], z[k]) for k in acids}
+    forms, z, free = as_added(b, brought)
     took = {k: b.charge(k) - a.charge(k) - z.get(k, 0) * acids.get(k, 0) for k in b.sys}
     return {"free": free, "took": took, "forms": forms, "dH": b.n.get("H+", 0) - a.n.get("H+", 0), "dOH": b.n.get("OH-", 0) - a.n.get("OH-", 0),
             "a": a, "b": b, "acids": acids}
@@ -184,7 +139,8 @@ def _ph(was, now, led, la, what, scale):
     elif free:
         acid = free > 0
         ion = "H\u207a" if acid else "OH\u207b"
-        out.append(f"{move} {what} is a strong {'acid' if acid else 'base'}, so it {'gives up its first H\u207a completely' if 'sulfuric acid (2nd step)' in mine else 'splits completely'} and brought {_num(free)} of {ion}.")
+        split = "gives up its first H\u207a completely" if "sulfuric acid (2nd step)" in mine else "splits completely"
+        out.append(f"{move} {what} is a strong {'acid' if acid else 'base'}, so it {split} and brought {_num(free)} of {ion}.")
         sign = 1 if acid else -1
         fate = [(sign * v, f"was taken up by {_name(k)}" if acid else f"took H\u207a from {_name(k)}") for k, v in took.items()]
         fate += [(led["dH"], "stayed as free H\u207a"), (-led["dOH"], "met OH\u207b and made water")] if acid else \
@@ -274,8 +230,16 @@ def _temp(was, now, what):
         out.append(f"{what} takes in or gives off no heat when it dissolves, in the app's data.")
     else:
         out.append(f"Dissolving {what} {'gives off' if x['dH'] < 0 else 'takes in'} {abs(x['dH']):.3g} kJ per mole. Here {_num(x['mol'])} dissolved: {abs(x['dH'] * x['mol']):.3g} kJ.")
-    if x["cancel"] > 0:
-        out.append(f"The app also counts {_num(x['cancel'])} of acid and base neutralizing each other, at 55.8 kJ per mole: {55.8 * x['cancel']:.3g} kJ. That figure is for strong acids and bases, so it is only a rough estimate when weak acids or buffers are involved.")
+    rx = x["rxn"]
+    if not rx["ok"]:
+        out.append("The heat of the reactions could not be worked out for this mixture.")
+    big = sorted((p for p in rx["parts"] if abs(p[2]) > 0.02 * max(abs(rx["kJ"]), abs(x["q_kJ"]), 0.02)), key=lambda p: -abs(p[2]))[:3]
+    if big:
+        say = lambda k, n, q: ((f"H\u207a and OH\u207b made {_num(n)} of water" if n > 0 else f"{_num(n)} of water split up") if k == "water" else
+                               f"{_name(k)} {'took up' if n > 0 else 'gave off'} {_num(n)} of H\u207a" if n else f"{_name(k)} changed form") + f" ({abs(q):.3g} kJ {'given off' if q < 0 else 'taken in'})"
+        out.append(f"The reactions {'gave off' if rx['kJ'] < 0 else 'took in'} {abs(rx['kJ']):.3g} kJ in all: " + "; ".join(say(*p) for p in big) + ".")
+    if rx["unknown"]:
+        out.append(f"The app has no reaction heat for {_list(_name(k) for k in rx['unknown'])}, so that part is left out.")
     if abs(dT) >= 0.005:
         out.append(f"That heat is shared by {x['mass_g']:.0f} g of solution.")
     return out
@@ -325,7 +289,7 @@ def _density(was, now):
 
 def table(was, now):
     """Species whose amount changed, largest first: rows for the What reacted? table."""
-    a, b = _Side(was), _Side(now)
+    a, b = Side(was["calc"], was["calc"]["w_kg"]), Side(now["calc"], now["calc"]["w_kg"])
     rows = []
     for i in set(a.n) | set(b.n):
         x, y = a.n.get(i, 0), b.n.get(i, 0)

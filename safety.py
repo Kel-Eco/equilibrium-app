@@ -4,6 +4,8 @@ These are rough guides from a simple model. The pH cut-offs follow the usual reg
 pH <= 2 or >= 11.5 is treated as likely to cause serious eye damage (GHS/CLP-style classification by pH); that figure and
 the chemical notes below were written from memory and are NOT a substitute for the safety data sheet (SDS). Users can add their own note to any compound in the locker (the "hazard" field).
 """
+import redox
+
 LEVELS = {"info": 1, "caution": 2, "danger": 3}
 
 DISCLAIMER = ("These are rough guides from a simple model. Before preparing any solution, read the safety data sheet (SDS) for every chemical.")
@@ -107,6 +109,9 @@ def assess(res, beaker, store=None):
             items.append(_item("rise", "caution", f"Strong heating: up {max(top['dT'], res['dT_total']):.0f} \u00b0C",
                                "The bulk of the solution gets noticeably warm, and the spot where the chemical lands is hotter and can spatter. Add slowly "
                                "and stir. Add acids to water, never water to acid.", ("heat",)))
+
+    for key, lvl, title, text, ppe in redox.hazards(res):
+        items.append(_item(key, lvl, title, text, ppe))
 
     for name in sorted(beaker.components):
         for lvl, ppe, text in chemical_hazards(name, store):

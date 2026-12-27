@@ -3,6 +3,7 @@
 build(res, beaker) -> [{key, level, title, text, node}]; node is the equation (equations.py key) the note is about, or None.
 Levels: 'warning' = the numbers may be noticeably off; 'info' = good to know.
 """
+import redox
 import saturation
 
 ORDER = ["density", "ionic_strength", "conductivity", "lambda0", "gamma", "pka", "polymer", "charge_balance", "pH", "mixing", "binary",
@@ -76,6 +77,9 @@ def build(res, beaker):
                 "additions, which is only approximate.", "conductivity")
 
     # ---- chemistry that is not modelled
+    rx = redox.message(res)
+    if rx:
+        add("redox", rx[0], rx[1], rx[2], None)
     if res["calc"].get("systems") and any(s.get("polymers") for s in res["calc"]["systems"]) and beaker.acids.get("molybdate", 0) > 0:
         add("mo", "info", "Limits of the molybdate model",
             "Species with 1 and 7 Mo atoms are included; larger ones that form in concentrated acid are not. No "

@@ -515,6 +515,9 @@ def main():
                 st.caption("Updating\u2026")
             else:
                 sa = safety.assess(r, b, store)
+                for i in sa["items"]:                      # hazards of the mixture itself, which no single chemical's note covers
+                    if i["key"].startswith("ox_"):
+                        (st.error if i["level"] == "danger" else st.warning)(f"**{i['title']}.** {i['text']}", icon=":material/warning:")
                 if sa["ppe"]:
                     st.markdown("**To prepare this solution, use:**")
                     st.markdown(ppe_html(sa), unsafe_allow_html=True)

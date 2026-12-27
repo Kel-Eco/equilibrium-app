@@ -344,7 +344,9 @@ class Beaker:
             self.log[-1] += f"  [volume now {vol:.0f} mL, beaker overflows]"
         self._anim_id += 1
         self.last_add = {"id": self._anim_id, "kind": kind, "amount": amount, "v_before": v_before, "v_after": vol,
-                         "T_before": T_before, "T_after": self.T, "name": compound}
+                         "T_before": T_before, "T_after": self.T, "name": compound,
+                         "brought": {"acids": {k: n * mol for k, n in c["acids"].items()}, "ions": {k: n * mol for k, n in c["ions"].items()},
+                                     "water_g": water_g, "solute_g": solute_g}}
 
     def add(self, compound, mass_g):
         """Add a weighed amount (g of the product as supplied, i.e. including its assay)."""
@@ -450,7 +452,9 @@ class Beaker:
         self.components |= set(sol.get("components", []))
         self._anim_id += 1
         self.last_add = {"id": self._anim_id, "kind": "liquid", "amount": volume_mL, "v_before": v_before, "v_after": vol,
-                         "T_before": T_before, "T_after": self.T, "name": name}
+                         "T_before": T_before, "T_after": self.T, "name": name, "solution": True,
+                         "brought": {"acids": {k: f * v for k, v in comp["acids"].items()}, "ions": {k: f * v for k, v in comp["ions"].items()},
+                                     "water_g": f * comp["water_g"], "solute_g": f * comp["dissolved_g"]}}
 
     def replay(self, sol, solutions):
         """Rebuild a saved recipe in a fresh beaker. solutions: the SolutionStore (a recipe may use other saved solutions)."""

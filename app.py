@@ -12,6 +12,7 @@ import time
 from ui_svg import D as ANIM_SECONDS, D_SHORT as ANIM_SHORT
 import structures
 import temp_explain
+import add_explain
 import temp_graph
 from references import REFERENCES, used
 import air_co2
@@ -150,6 +151,32 @@ def scale_for(r):
     if (r.get("fill") or {}).get("S", 0) > 0:
         return st.session_state.get("ph_scale") or "Total"
     return ph_scales.ACTIVITY
+
+
+def last_addition(b, r):
+    """The explanation of the last chemical addition, or None once something else has happened (undo, reset, lid, temperature)."""
+    prev, la = st.session_state.get("prev_result"), b.last_add
+    if not (prev and la and la.get("brought") and not b.last_change and st.session_state.get("prev_for") == la["id"]):
+        return None
+    try:
+        x = add_explain.explain(prev, r, la, store_formula(la), scale_for(r))
+    except Exception:                                      # an explanation must never stop the results from showing
+        return None
+    return {**x, "res": prev, "label": f"from adding {add_explain.pretty(store_formula(la))}"}
+
+
+def store_formula(la):
+    return la["name"] if la.get("solution") else st.session_state.store.get(la["name"])["formula"]
+
+
+def reacted(x):
+    """What reacted? : every species whose amount changed."""
+    rows = x["table"]
+    if not rows:
+        st.write("No species changed by a noticeable amount.")
+        return
+    st.markdown("\n".join(["| Species | Before | After | |", "| --- | --- | --- | --- |"] + [add_explain.text([f"| {n} | {a} | {z} | {w} |"]) for n, a, z, w in rows[:16]]))
+    st.caption("Amounts in the whole beaker, largest change first. These include what you added.")
 
 
 def switch_note(b, r):
@@ -434,7 +461,9 @@ def main():
             scale = scale_for(r)
             m1, m2, m3 = st.columns(3)
             m4, m5, m6 = st.columns(3)
-            was = (b.last_change or {}).get("res") if not delay else None
+            added = None if delay else last_addition(b, r)
+            change = b.last_change or added
+            was = change["res"] if change and not delay else None
             ch = lambda f, spec: None if not was else (lambda d: f"{d:{spec}}" if float(f"{d:{spec}}") else "no change")(f(r) - f(was))
             tag = dict(delta_color="off", delta_arrow="off")
             m1.metric(ph_scales.LABEL[scale], f"{r['ph_scales'][scale]:.2f}", delta=ch(lambda x: x["ph_scales"][scale], "+.3f"), help=SCALE_HELP if ocean else PH_HELP, **tag)
@@ -445,10 +474,16 @@ def main():
             m5.metric("Volume (mL)", f"{r['volume_mL']:.0f}", delta=ch(lambda x: x["volume_mL"], "+.1f"), **tag)
             m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}", delta=ch(lambda x: x["density_g_mL"], "+.4f"), **tag)
             if was:
-                st.caption(f"The small numbers are the change {b.last_change['label']}.")
+                st.caption(f"The small numbers are the change {change['label']}.")
             for col, key in ((m1, "pH"), (m2, "kappa"), (m3, "T"), (m4, "I"), (m5, "V"), (m6, "rho")):
                 if col.button("\u0192 equation", key=f"eqb_{key}", help="Show the equation behind this value"):
                     st.session_state.eq_focus, st.session_state.eq_from = ph_scales.NODE[scale] if key == "pH" else METRIC_NODE[key], "value"
+                if added:
+                    with col.popover("Why?"):
+                        st.markdown(add_explain.text(added[key]))
+            if added:
+                with st.popover("What reacted?"):
+                    reacted(added)
             extra = [f"Ionic strength per litre of solution: {r['I_molar']:.4g} mol/L."]
             if ocean:
                 extra.insert(0, "The same solution on the other pH scales: " + ", ".join(f"{k} {v:.2f}" for k, v in r["ph_scales"].items() if k != scale) + ".")

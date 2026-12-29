@@ -23,19 +23,23 @@ ART = {
             f'<path d="M47 40 Q44 36 47 32 Q50 28 47 24 M53.500 38 Q50.500 34 53.500 30 Q56 26.500 53.500 23" fill="none" {W} />',
 }
 CSS = """<style>
-.ppe{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
-.ppe-i{width:66px;text-align:center;font-size:12px;line-height:1.2;cursor:help;outline:none;border-radius:8px;padding:4px 2px}
-.ppe-i svg{width:50px;height:50px;display:block;margin:0 auto 4px}
+.bk{position:relative;display:flex;align-items:flex-start;gap:4px}
+.bk>svg{flex:1 1 0;min-width:0;height:auto}
+.ppe{flex:0 0 66px;display:flex;flex-direction:column;gap:2px}
+.ppe-h{font-size:12px;font-weight:700;text-align:center;line-height:1.2;margin-bottom:2px}
+.ppe-i{width:66px;text-align:center;font-size:12px;line-height:1.15;cursor:help;outline:none;border-radius:8px;padding:3px 0}
+.ppe-i svg{width:50px;height:50px;display:block;margin:0 auto 2px}
 .ppe-i:hover,.ppe-i:focus{background:rgba(18,88,168,.12)}
 .ppe-i:focus-visible{box-shadow:0 0 0 2px #1258a8}
-.ppe-b{display:none;position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:60;text-align:left;background:#fff;color:#1c1c1c;border:1px solid #8aa9cc;
- border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.22);cursor:auto;max-height:330px;overflow:auto}
+.ppe-b{display:none;position:absolute;left:66px;right:0;top:0;z-index:60;text-align:left;background:#fff;color:#1c1c1c;border:1px solid #8aa9cc;
+ border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.22);cursor:auto;max-height:360px;overflow:auto}
 .ppe:not(:hover) .ppe-i:focus .ppe-b,.ppe-i:hover .ppe-b{display:block}
 .ppe-b p{margin:0 0 6px!important}.ppe-b .d{color:#b3261e;font-weight:600}.ppe-b .c{color:#8a5200;font-weight:600}.ppe-b .s{color:#555;font-size:12.5px;margin:0!important}
 </style>"""
 
 
 def ppe_html(a):
+    """The column of signs that stands to the left of the beaker."""
     e = html.escape
     out = []
     for p in a["ppe"]:
@@ -46,4 +50,10 @@ def ppe_html(a):
                    f'<svg viewBox="-4 -4 72 72" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="31" fill="#1258a8"/>{ring}'
                    f'<g transform="translate(5.8 5.8) scale(.82)">{ART[p["id"]]}</g></svg>{e(p["name"])}'
                    f'<div class="ppe-b"><p><b>{e(p["name"])}.</b> {e(p["about"])}</p>{why}<p class="s">{e(a["disclaimer"])}</p></div></div>')
-    return "\n".join(l for l in (CSS + '<div class="ppe">' + "".join(out) + "</div>").splitlines() if l.strip())
+    head = '<div class="ppe-h">Wear or use</div>' if out else ""
+    return '<div class="ppe">' + head + "".join(out) + "</div>"
+
+
+def beside(signs, svg):
+    """Signs and beaker in one block. The column keeps its width when it is empty, so the beaker never jumps."""
+    return "\n".join(l for l in (CSS + '<div class="bk">' + (signs or '<div class="ppe"></div>') + svg + "</div>").splitlines() if l.strip())

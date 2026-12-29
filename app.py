@@ -25,7 +25,7 @@ import sys
 import safety
 import backup
 import checked_constants
-from ppe_svg import ppe_html
+from ppe_svg import beside, ppe_html
 from solutions import SolutionStore, SolutionError
 
 st.set_page_config(page_title="Equilibrium beaker", layout="wide")
@@ -441,7 +441,12 @@ def main():
     left, right = st.columns(WIDTHS)
     with left:
         svg = beaker_svg(b.volume_mL(), (b.fill_info or {}).get("S", 0.0), b.T, b.T_ref, CAPACITY_mL, anim, stirring=b.water_g > 0, sealed=not b.open_air)
-        st.markdown("\n".join(l for l in svg.splitlines() if l.strip()), unsafe_allow_html=True)   # a blank line would end the HTML block
+        sa = safety.assess(r, b, store) if r and not delay else None
+        if sa:
+            st.session_state.signs = ppe_html(sa)
+        elif b.water_g <= 0 or filling:
+            st.session_state.signs = ""
+        st.markdown(beside(st.session_state.get("signs", ""), svg), unsafe_allow_html=True)      # the old signs stay until an addition has finished
         if b.water_g > 0:
             plate_controls(b)
     with right:
@@ -549,13 +554,11 @@ def main():
             if delay:
                 st.caption("Updating\u2026")
             else:
-                sa = safety.assess(r, b, store)
                 for i in sa["items"]:                      # hazards of the mixture itself, which no single chemical's note covers
                     if i["key"].startswith("ox_"):
                         (st.error if i["level"] == "danger" else st.warning)(f"**{i['title']}.** {i['text']}", icon=":material/warning:")
                 if sa["ppe"]:
-                    st.markdown("**To prepare this solution, use:**")
-                    st.markdown(ppe_html(sa), unsafe_allow_html=True)
+                    st.markdown("The signs beside the beaker show what to wear or use.")
                     st.caption("Tap or point at a sign for the hazard." + (" A red ring marks a serious one." if sa["level"] == "danger" else ""))
                 else:
                     st.markdown("No specific hazard is flagged for this mixture. Eye protection is still good practice.")

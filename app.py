@@ -252,6 +252,31 @@ def run_add(b, fn):
         st.error(str(e))
 
 
+@st.dialog("Caution: this addition gives off heat")
+def heat_dialog(b, fn, note, label):
+    st.markdown(f"**{label}**")
+    (st.error if note["level"] == "danger" else st.warning)(f"**{note['title']}.**", icon=":material/warning:")
+    st.markdown("\n".join(f"- {x}" for x in note["lines"]))
+    st.caption("To follow this in the app, add a smaller amount, then set the hot plate back to the starting temperature before the next one. " + safety.DISCLAIMER)
+    x, y = st.columns(2)
+    if x.button("Add anyway", type="primary", width="stretch"):
+        run_add(b, lambda: fn(b))
+    if y.button("Cancel", width="stretch"):
+        st.rerun()
+
+
+def add_with_care(b, fn, label, kind):
+    """Add at once, or show the heat caution first when the addition would warm the beaker strongly. fn(beaker) makes the addition."""
+    try:
+        note = safety.heat_note(b.T, b.preview(fn), kind)
+    except (ValueError, RuntimeError):
+        note = None                              # run_add reports what is wrong with the addition
+    if note:
+        heat_dialog(b, fn, note, label)
+    else:
+        run_add(b, lambda: fn(b))
+
+
 def main():
     b = get_beaker()
     store, locker = st.session_state.store, st.session_state.locker
@@ -331,9 +356,9 @@ def main():
             st.caption("The beaker is empty. Fill it (step 1) before adding chemicals.")
         if c1.button("Add & mix", type="primary", disabled=pick is None or empty or blocked, width="stretch"):
             if by == "Mass (g)":
-                run_add(b, lambda: b.add(pick, amt))
+                add_with_care(b, lambda k: k.add(pick, amt), f"{amt:g} g of {pick}", c["kind"])
             else:
-                run_add(b, lambda: b.add_volume(pick, amt, molarity))
+                add_with_care(b, lambda k: k.add_volume(pick, amt, molarity), f"{amt:g} mL of {pick}" + (f", {molarity:g} mol/L" if molarity else ""), c["kind"])
         if c2.button("Undo last", width="stretch", disabled=not b._history):
             b.undo()
             st.rerun()
@@ -377,7 +402,7 @@ def main():
                            f"({snap['model']}, {snap['confidence']}). Recipe: {len(sol['recipe'])} additions.")
                 sv = st.number_input("Volume to add as a reagent (mL)", 0.0, 1500.0, 10.0, 1.0, key="sol_vol")
                 if st.button("Add as reagent", width="stretch", disabled=b.water_g <= 0, key="sol_add"):
-                    run_add(b, lambda: b.add_solution(sol, sv))
+                    add_with_care(b, lambda k: k.add_solution(sol, sv), f"{sv:g} mL of the saved solution {spick}", "solution")
                 if st.button("Load recipe", width="stretch", key="sol_load",
                              help="Replaces the beaker contents with this solution's recipe, step by step."):
                     try:

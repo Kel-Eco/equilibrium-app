@@ -309,6 +309,12 @@ class Beaker:
                 pass
         return out
 
+    def preview(self, fn):
+        """The temperature after fn(beaker), without changing this beaker."""
+        trial = copy.deepcopy(self, {id(self.locker): self.locker, id(self.store): self.store})
+        fn(trial)
+        return trial.T
+
     def _side(self, comp=None, factor=1.0):
         """Species amounts at the present temperature, for the heat balance. comp: a saved solution's composition. None if it cannot be solved."""
         c = self

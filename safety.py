@@ -126,3 +126,20 @@ def assess(res, beaker, store=None):
         if why:
             ppe.append({"id": pid, "name": nm, "about": about, "level": why[0]["level"], "why": why})
     return {"level": level, "items": items, "ppe": ppe, "disclaimer": DISCLAIMER}
+
+
+def heat_note(T0, T1, kind):
+    """Caution shown before an addition that heats strongly: {level, title, lines}, or None. kind: the chemical's kind, or 'solution'."""
+    rise = T1 - T0
+    if rise < RISE_CAUTION_K and not (T1 >= HOT_DANGER_C and rise >= 2):
+        return None
+    how = {"acid": "Add the acid to the water slowly, in small portions, with stirring. Never pour water into the acid.",
+           "base": "Add the base to the water slowly, in small portions, with stirring. Never pour water onto the base."}.get(
+               kind, "Add it slowly, in small portions, with stirring.")
+    lines = [how, "Let the beaker cool between portions, or stand it in an ice bath.",
+             "The estimate is for the whole beaker. The spot where the chemical lands gets much hotter and can spatter."]
+    if T1 >= HOT_BOILING_C:
+        lines.insert(0, "The mixture could boil and spit hot, corrosive liquid. The app does not model boiling, so its results would not be reliable here."
+                     if T1 >= 95 else "This is close to boiling, and the mixture can spit hot liquid.")
+    return {"level": "danger" if T1 >= HOT_DANGER_C else "caution", "lines": lines,
+            "title": f"Strongly exothermic: from {T0:.0f} to about {T1:.0f} \u00b0C if added all at once"}

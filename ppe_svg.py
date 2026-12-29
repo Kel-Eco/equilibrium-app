@@ -56,4 +56,5 @@ def ppe_html(a):
 
 def beside(signs, svg):
     """Signs and beaker in one block. The column keeps its width when it is empty, so the beaker never jumps."""
-    return "\n".join(l for l in (CSS + '<div class="bk">' + (signs or '<div class="ppe"></div>') + svg + "</div>").splitlines() if l.strip())
+    # one single line: Markdown ends an HTML block at a line holding </style>, and the animated beaker brings its own style sheet
+    return " ".join((CSS + '<div class="bk">' + (signs or '<div class="ppe"></div>') + svg + "</div>").split("\n"))

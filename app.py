@@ -222,7 +222,7 @@ def set_lid(b):
 def plate_controls(b):
     """Hot plate temperature and lid, under the beaker. The boxes always show the beaker's own state, so Undo moves them too."""
     st.session_state.heat_T = round(b.T, 2)
-    st.number_input("Hot plate temperature (\u00b0C)", 0.0, max(50.0, math.ceil(b.T)), step=1.0, format="%.2f", key="heat_T", on_change=set_heat, args=(b,),
+    st.number_input("Hot plate temperature (\u00b0C)", min(0.0, float(math.floor(b.T))), max(50.0, float(math.ceil(b.T))), step=1.0, format="%.2f", key="heat_T", on_change=set_heat, args=(b,),
                     help="Heats or cools the whole solution to this temperature. Type a value, or use the buttons to change it by 1 \u00b0C. Undo last reverses it.")
     st.session_state.explain_temp = st.session_state.get("temp_msgs", True)
     st.toggle("Explain temperature changes", key="explain_temp", on_change=lambda: st.session_state.update(temp_msgs=st.session_state.explain_temp),

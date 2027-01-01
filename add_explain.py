@@ -11,7 +11,18 @@ from compounds import formula_counts
 from heat import CARB, PAIRS, Side, as_added
 from equations import show_id as _id
 
-NICE = {"carbonic acid": "carbonate", "boric acid": "borate", "phosphoric acid": "phosphate", "hydrofluoric acid": "fluoride", "sulfuric acid (2nd step)": "sulfate"}
+NICE = {"carbonic acid": "carbonate", "boric acid": "borate", "phosphoric acid": "phosphate", "hydrofluoric acid": "fluoride", "sulfuric acid (2nd step)": "sulfate",
+        "acetic acid": "acetate", "ascorbic acid": "ascorbate", "citric acid": "citrate", "formic acid": "formate", "oxalic acid": "oxalate",
+        "phthalic acid": "phthalate", "tartaric acid": "tartrate", "tris": "Tris"}
+# species by name, so that an abbreviation such as Cit is never left unexplained: (words, more than one thing?)
+WORDS = {"CH3COOH": "acetic acid", "CH3COO-": "acetate ions", "NH4+": "ammonium ions", "NH3": "ammonia", "H2Asc": "ascorbic acid", "HAsc-": "ascorbate ions",
+         "Asc-2": "ascorbate ions", "H3BO3": "boric acid", "H2BO3-": "borate ions", "H2CO3": "dissolved CO\u2082", "HCO3-": "bicarbonate ions", "CO3-2": "carbonate ions",
+         "H3Cit": "citric acid", "H2Cit-": "dihydrogen citrate ions", "HCit-2": "hydrogen citrate ions", "Cit-3": "citrate ions", "HCOOH": "formic acid", "HCOO-": "formate ions",
+         "HF": "hydrofluoric acid", "F-": "fluoride ions", "H2MoO4": "molybdic acid", "HMoO4-": "hydrogen molybdate ions", "MoO4-2": "molybdate ions",
+         "Mo7O24-6": "heptamolybdate ions", "H2Ox": "oxalic acid", "HOx-": "hydrogen oxalate ions", "Ox-2": "oxalate ions", "H3PO4": "phosphoric acid",
+         "H2PO4-": "dihydrogen phosphate ions", "HPO4-2": "hydrogen phosphate ions", "PO4-3": "phosphate ions", "H2Phth": "phthalic acid", "HPhth-": "hydrogen phthalate ions",
+         "Phth-2": "phthalate ions", "HSO4-": "hydrogen sulfate ions", "SO4-2": "sulfate ions", "H2Tart": "tartaric acid", "HTart-": "hydrogen tartrate ions",
+         "Tart-2": "tartrate ions", "TrisH+": "protonated Tris ions", "Tris": "Tris"}
 
 
 _SUB, _SUP = str.maketrans("0123456789", "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089"), str.maketrans("0123456789+-", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b")
@@ -115,84 +126,146 @@ def reaction(led, name):
         source = {"water": max(led["dOH"], 0), "acid": max(led["free"], 0) + max(-led["dH"], 0) + others}
     else:
         source = {"water": max(-led["dOH"], 0) + max(-led["free"], 0), "acid": max(led["dH"], 0) + others}
-    return _equation(units, lose, gain, source["water"] > source["acid"]), lose, gain, d[gain], d[gain] * abs(units[gain][1] / units[gain][0] - units[lose][1] / units[lose][0])
+    water = source["water"] > source["acid"]
+    return (_equation(units, lose, gain, water), lose, gain, d[gain],
+            d[gain] * abs(units[gain][1] / units[gain][0] - units[lose][1] / units[lose][0]), water)
+
+
+def _words(ids):
+    """('citrate ions (Cit3-)', plural) for a list of species."""
+    t = _list(f"{WORDS[i]} ({show_id(i)})" if i in WORDS else show_id(i) for i in ids)
+    return t, len(ids) > 1 or any(WORDS.get(i, "").endswith("ions") for i in ids)
+
+
+def _cap(t):
+    return t[:1].upper() + t[1:]
+
+
+def _details(led, k, x):
+    """How much of acid system k reacted."""
+    eq, lose, gain, amount, gross, water = x
+    t = led["took"][k]
+    base = sum(led["b"].sys[k][i][0] * led["b"].n.get(i, 0) for i in led["b"].sys[k])
+    whole = k if led["b"].z.get(lose) == 0 and k.endswith("acid") and k != CARB else _name(k)
+    out = f"{_cap(_pct(amount / base))} of the {whole} in the beaker became {show_id(gain)}. " if base > 0 else ""
+    if gross > 1.5 * abs(t):
+        return out + (f"Most of the H\u207a for this came from other {_name(k)} species, so only {_num(t)} was taken from the rest of the solution." if t > 0 else
+                      f"Most of this H\u207a was taken up by other {_name(k)} species, so only {_num(t)} reached the rest of the solution.")
+    return out + f"That {'took up' if t > 0 else 'released'} {_num(t)} of H\u207a."
 
 
 def _ph(was, now, led, la, what, scale):
     p0, p1 = was["ph_scales"][scale], now["ph_scales"][scale]
     d = p1 - p0
-    out, free, took = [], led["free"], led["took"]
-    ordered = sorted((k for k in took), key=lambda k: -abs(took[k]))
+    free, took, mine = led["free"], led["took"], list(led["acids"])
+    ordered = sorted(took, key=lambda k: -abs(took[k]))
     size = max([abs(free), abs(led["dH"]), abs(led["dOH"])] + [abs(v) for v in took.values()])
-    mine = [k for k in led["acids"]]
-    neutral = not mine and not free
     old = [k for k in ordered if k not in mine]
-    move = f"**pH {'rose' if d > 0 else 'fell'} by {abs(d):.2f}.**" if abs(d) >= 0.005 else "**pH hardly moved.**"
+    moves = abs(d) >= 0.005
+    n = 2 if abs(d) >= 0.02 else 3
+    out = [f"**pH {'rose' if d > 0 else 'fell'} by {abs(d):.{n}f}, from {p0:.{n}f} to {p1:.{n}f}.**" if moves else f"**pH hardly changed. It is still {p1:.2f}.**"]
+    so = f", so pH {'rises' if d > 0 else 'falls'}" if moves else ""
+    final = "rises" if d > 0 else "falls"
 
     if la.get("solution"):
-        out.append(f"{move} The saved solution brought its own mix of acids, bases and salts, and everything then found a new balance. **What reacted?** below shows the result.")
-    elif neutral:
-        wet = la["brought"]["water_g"] > 5 * la["brought"]["solute_g"]
-        why = ("More water dilutes the acids and bases already there." if wet else
-               f"Nothing in {what} takes up or gives off H\u207a here. Its ions surround the other ions and shield their charges, which changes how active H\u207a is and can shift the balances.")
-        out.append(f"{move} {why}")
-    elif free:
+        out.append("The saved solution contains its own acids, bases and salts. They mixed with what was already in the beaker, and all the reactions settled to a new balance. "
+                   "See **What reacted?** under the numbers for the result.")
+        return out
+    if not mine and not free:
+        if la["brought"]["water_g"] > 5 * la["brought"]["solute_g"]:
+            out.append("You added mostly water, which dilutes the acids and bases already in the beaker.")
+        else:
+            out.append(f"{_cap(what)} does not take up or release H\u207a. Its ions do crowd around H\u207a and the other ions, which changes how strongly they act (their activity)."
+                       + (" That alone shifts the pH." if moves else ""))
+        return out
+
+    shown = []
+    if free:
         acid = free > 0
         ion = "H\u207a" if acid else "OH\u207b"
-        split = "gives up its first H\u207a completely" if "sulfuric acid (2nd step)" in mine else "splits completely"
-        out.append(f"{move} {what} is a strong {'acid' if acid else 'base'}, so it {split} and brought {_num(free)} of {ion}.")
+        if acid and "sulfuric acid (2nd step)" in mine:
+            out.append(f"{_cap(what)} is a strong acid. Every molecule gives up its first H\u207a, which released {_num(free)} of H\u207a.")
+        else:
+            out.append(f"{_cap(what)} is a strong {'acid' if acid else 'base'}. It splits completely in water, which released {_num(free)} of {ion}.")
         sign = 1 if acid else -1
-        fate = [(sign * v, f"was taken up by {_name(k)}" if acid else f"took H\u207a from {_name(k)}") for k, v in took.items()]
-        fate += [(led["dH"], "stayed as free H\u207a"), (-led["dOH"], "met OH\u207b and made water")] if acid else \
-                [(led["dOH"], "stayed as free OH\u207b"), (-led["dH"], "met H\u207a and made water")]
+        own = {k: -v for k, v in took.items() if acid and v < -0.02 * free}
+        fate = [(sign * v, f"was taken up by {_name(k)}" if acid else f"reacted with H\u207a from {_name(k)}") for k, v in took.items()]
+        fate += [(led["dH"], "stayed in the water as free H\u207a"), (-led["dOH"], "combined with OH\u207b to make water")] if acid else \
+                [(led["dOH"], "stayed in the water as free OH\u207b"), (-led["dH"], "combined with H\u207a to make water")]
         fate = sorted((f for f in fate if f[0] > 0.0005 * abs(free)), reverse=True)[:3]
         if fate:
             tot = max(abs(free), sum(f for f, _ in fate))
-            extra = sum(-v for v in took.values() if v < 0) if acid else 0
-            out.append(f"Where the {ion} went" + (f", counting another {_num(extra)} given off by {_list(_name(k) for k, v in took.items() if v < -0.02 * free)}" if extra > 0.02 * abs(free) and any(v < -0.02 * free for v in took.values()) else "") + ": " + "; ".join(f"{_pct(f / tot)} {t}" for f, t in fate) + ".")
+            head = (f"The {_list(_name(k) for k in own)} released another {_num(sum(own.values()))} of H\u207a. Of all this H\u207a:" if own else f"Of this {ion}:")
+            out.append(head + "\n" + "\n".join(f"- {_pct(f / tot)} {t}" for f, t in fate))
+        if moves and (d < 0) == acid and fate and any("stayed" in t and f > 0.05 * tot for f, t in fate):
+            out.append("More free H\u207a means a lower pH." if acid else "More OH\u207b leaves less free H\u207a, and that means a higher pH.")
     else:
         net = sum(took[k] for k in mine)
-        k = max(mine, key=lambda k: abs(took[k]))
         up = net > 0
-        forms = [i for x in mine if took[x] * net > 0 and abs(took[x]) > 0.01 * abs(net) for i in led["forms"][x]] or list(led["forms"][k])
-        with_it = d * net > 0 or abs(d) < 0.005
-        out.append(f"{move} " + (f"The {_list(show_id(i) for i in forms)} it brought {('take up' if up else 'give off') if len(forms) > 1 else 'takes up' if up else 'gives off'} H\u207a." if with_it else
-                                 f"The {show_id(max(led['forms'][k], key=led['forms'][k].get))} it brought {'takes up' if up else 'gives off'} a little H\u207a, but shielding by the added ions and the shift in the other balances outweigh it."))
-    shown = 0
+        forms = [i for k in mine if took[k] * net > 0 and abs(took[k]) > 0.01 * abs(net) for i in led["forms"][k]]
+        k = max(mine, key=lambda k: abs(took[k]))
+        forms = forms or list(led["forms"][k])
+        words, many = _words(forms)
+        x = reaction(led, k)
+        water = x[5] if x else led["dOH"] * (1 if up else -1) > 0
+        give, take = ([j for j in mine if took[j] * g > 0 and abs(took[j]) > 0.05 * abs(took[k])] for g in (-1, 1))
+        givers = [j for j in old if took[j] * net < 0 and abs(took[j]) > 0.3 * abs(net)]
+        both = bool(give and take)                # e.g. ammonium carbonate: one ion gives H+ to the other
+        if both:
+            (gw, gm), (tw, tm) = (_words([i for j in x_ for i in led["forms"][j]]) for x_ in (give, take))
+            words, forms = f"{gw} and {tw}", ["NH4+"]
+        out.append(f"{_cap(what)} adds {words} to the water." if any(i in WORDS and WORDS[i].lower() not in what.lower() for i in forms) else f"{_cap(what)} dissolves in the water.")
+        they = "These ions" if many else "It"
+        s1 = "" if many else "s"
+        agrees = d * net > 0 or not moves
+        if up:
+            act = (f"{they} take{s1} H\u207a from the {_list(_name(j) for j in givers)} already in the beaker" if givers else
+                   f"{they} take{s1} H\u207a from water molecules and leave{s1} OH\u207b behind" if water else f"{they} take{s1} up H\u207a that was free in the water")
+            tail = "With more OH\u207b there is less free H\u207a" if water and not givers else "That leaves less free H\u207a"
+        else:
+            act = (f"{they} give{s1} H\u207a to the {_list(_name(j) for j in givers)} already in the beaker" if givers else
+                   f"{they} give{s1} up H\u207a, which uses up OH\u207b" if water else f"{they} give{s1} up H\u207a to the water")
+            tail = "With less OH\u207b there is more free H\u207a" if water and not givers else "That leaves more free H\u207a"
+        if both:
+            q = [sum(abs(took[j]) for j in x_) for x_ in (give, take)]
+            out.append(f"The {gw} give{'' if gm else 's'} up H\u207a ({_num(q[0])}), and the {tw} take{'' if tm else 's'} up H\u207a ({_num(q[1])}). "
+                       + (f"{'More is taken up than given up' if up else 'More is given up than taken up'}{so}." if moves and agrees else "The two nearly cancel, so the pH barely moves." if not moves else
+                          f"The two nearly cancel, so smaller effects decide and pH {final}."))
+        elif agrees:
+            out.append(f"{act}. {tail}{so}." if moves else f"{act}, but too little to change the pH noticeably.")
+        else:
+            out.append(f"{act}. Alone, that would {'raise' if up else 'lower'} the pH. Here other effects are larger: the added ions change how strongly H\u207a acts (its activity) and shift the other balances, so pH {final}.")
+        if x:
+            out.append(f"**{x[0]}**  \n{_details(led, k, x)}")
+            shown.append(k)
     for k in ordered:
-        if la.get("solution") or neutral or shown == 2 or abs(took[k]) < 0.02 * size:
+        if len(shown) >= 2 or k in shown or abs(took[k]) < 0.02 * size:
             continue
         x = reaction(led, k)
-        if not x:
-            continue
-        eq, lose, gain, amount, gross = x
-        shown += 1
-        new = k in led["acids"]
-        base = sum(led["b"].sys[k][i][0] * led["b"].n.get(i, 0) for i in led["b"].sys[k])
-        verb = "taken up" if took[k] > 0 else "given off"
-        share = f"{_pct(amount / base)} of all the {_name(k)} became {show_id(gain)}. " if base > 0 else ""
-        if gross > 1.5 * abs(took[k]):
-            share += f"Most of that H\u207a was {'supplied' if took[k] > 0 else 'taken up'} by other forms of {_name(k)}, so the net amount {verb} was only {_num(took[k])}."
-        else:
-            share += f"H\u207a {verb}: {_num(took[k])}."
-        out.append(f"**{eq}**  \n{share}")
-    if not neutral and not la.get("solution"):
-        moved = abs(free) + sum(abs(took[k]) for k in mine)
-        helper = next((k for k in old if abs(took[k]) > 0.5 * moved), None)
-        if helper and moved > 1e-7 and abs(d) < 1:
-            out.append(f"The {_name(helper)} already in the beaker absorbed most of this. That is buffering, and it keeps the pH change small.")
-        elif not now["open_air"] and max(led["a"].n.get("H+", 0), led["a"].n.get("OH-", 0)) < 1e-5 * led["a"].w and not was["adds"] and (was.get("fill") or {}).get("S", 0) == 0 and moved > 0 and abs(d) >= 0.3:
-            out.append("The water had no buffer, so even a small amount of H\u207a or OH\u207b moves the pH a lot.")
+        if x:
+            lead = f"The {_name(k)} {'from ' + what if k in mine else 'already in the beaker'} {'took up' if took[k] > 0 else 'gave up'} H\u207a:"
+            out.append(f"{lead}  \n**{x[0]}**  \n{_details(led, k, x)}")
+            shown.append(k)
+    moved = abs(free) + sum(abs(took[k]) for k in mine)
+    helper = next((k for k in old if abs(took[k]) > 0.5 * moved), None)
+    if helper and moved > 1e-7 and abs(d) < 1 and not any("Alone, that would" in t for t in out):
+        out.append(f"**Buffering:** the {_name(helper)} already in the beaker {'took up' if took[helper] > 0 else 'supplied'} most of the H\u207a involved, so the pH changed only a little.")
+    elif not now["open_air"] and max(led["a"].n.get("H+", 0), led["a"].n.get("OH-", 0)) < 1e-5 * led["a"].w and not was["adds"] and (was.get("fill") or {}).get("S", 0) == 0 and moved > 0 and abs(d) >= 0.3:
+        out.append("**Why such a big change?** The water had no buffer" + (", so even a very small amount of H\u207a or OH\u207b moves the pH a lot." if moved < 5e-4 else " to absorb the added acid or base."))
     if now["open_air"]:
         c0, c1 = (sum(s.n.get(i, 0) for i in s.sys.get(CARB, {})) for s in (led["a"], led["b"]))
         g = c1 - c0 - led["acids"].get(CARB, 0)
         if abs(g) > 0.02 * size:
-            out.append(f"The beaker is open, so {_num(g)} of CO\u2082 {'came in from' if g > 0 else 'left to'} the air, which {'lowers' if g > 0 else 'raises'} the pH.")
+            out.append(f"The beaker is open, so {_num(g)} of CO\u2082 also {'came in from' if g > 0 else 'left to'} the air. Alone, that {'lowers' if g > 0 else 'raises'} the pH.")
     return out
 
 
 def _ph_model(was, now):
-    return [f"The app also changed from the {was['model']} to the {now['model']} model, which accounts for part of the change."] if was["model"] != now["model"] else []
+    return [f"Part of this change is not chemical: the app switched from the {was['model']} to the {now['model']} activity model to suit the new solution."] if was["model"] != now["model"] else []
+
+
+def _from(a, b):
+    return "almost 0" if a < 1e-3 * b else f"{a:.4g}"
 
 
 def _kappa(was, now, what):
@@ -201,47 +274,49 @@ def _kappa(was, now, what):
     d = {i: t1.get(i, 0) - t0.get(i, 0) for i in set(t0) | set(t1)}
     rise, fall = sum(v for v in d.values() if v > 0), -sum(v for v in d.values() if v < 0)
     up = now["kappa_mScm"] > was["kappa_mScm"]
-    out = ["**Conductivity " + ("rose" if up else "fell") + ".** Ions carry the current, so more ions, or faster ones, conduct better."]
+    f, unit = (1, "mS/cm") if now["kappa_mScm"] >= 0.01 else (1000, "\u00b5S/cm")
+    out = [f"**Conductivity {'rose' if up else 'fell'} from {_from(was['kappa_mScm'] * f, now['kappa_mScm'] * f)} to {now['kappa_mScm'] * f:.4g} {unit}.**",
+           "Ions carry electric current through the solution. More ions, or faster-moving ones, conduct better."]
     parts = lambda s, tot: _list(f"{show_id(i)} ({100 * abs(d[i]) / tot:.0f}%)" for i in sorted((i for i in d if d[i] * s > 0.05 * tot), key=lambda i: -abs(d[i]))[:3])
     if rise > 0.02 * fall and rise > 0:
-        out.append(f"Gained from: {parts(1, rise)}.")
+        out.append(f"Ions that increased, with their share of the gain: {parts(1, rise)}.")
     if fall > 0.05 * rise and fall > 0:
         fast = [i for i in ("H+", "OH-") if -d.get(i, 0) > 0.3 * fall]
-        out.append(f"Lost from: {parts(-1, fall)}." + (f" {show_id(fast[0])} moves several times faster than other ions, so losing it matters more." if fast else ""))
+        out.append(f"Ions that decreased, with their share of the loss: {parts(-1, fall)}." + (f" {show_id(fast[0])} moves several times faster than most ions, so losing it matters more." if fast else ""))
     if c1["r_I"] < 0.97:
-        out.append(f"Crowding: at this ionic strength ions hold each other back, so the solution conducts {100 * c1['r_I']:.0f}% of what the same ions would in very dilute water (it was {100 * c0['r_I']:.0f}% before).")
+        out.append(f"Ions slow each other down when they are crowded. This solution conducts {100 * c1['r_I']:.0f}% as well as it would without crowding. Before the addition it was {100 * c0['r_I']:.0f}%.")
     if abs(now["T"] - was["T"]) > 0.4:
-        out.append(f"The temperature change of {now['T'] - was['T']:+.1f} \u00b0C adds about {2 * (now['T'] - was['T']):+.0f}%.")
+        out.append(f"The solution also became {abs(now['T'] - was['T']):.1f} \u00b0C {'warmer' if now['T'] > was['T'] else 'cooler'}, which {'adds' if now['T'] > was['T'] else 'removes'} about {2 * abs(now['T'] - was['T']):.0f}%.")
     known = {i for i, _, _ in c1["kappa_terms"]}
     lost = [i for i, m in c1["molality"].items() if c1["charges"].get(i, 0) and i not in known and m * c1["charges"][i] ** 2 > 0.02 * now["I"]]
     if lost:
-        out.append("Not counted, because the app has no mobility for them: " + ", ".join(show_id(i) for i in lost) + ".")
+        out.append(f"The app has no conductivity value for {_list(show_id(i) for i in lost)}, so the real conductivity is higher than shown.")
     return out
 
 
 def _temp(was, now, what):
     x, dT = now["adds"][-1], now["T"] - was["T"]
-    out = [f"**Temperature {'rose' if dT > 0 else 'fell'} by {abs(dT):.2f} \u00b0C.**" if abs(dT) >= 0.005 else "**Temperature hardly moved.**"]
+    out = [f"**Temperature {'rose' if dT > 0 else 'fell'} by {abs(dT):.2f} \u00b0C, from {was['T']:.2f} to {now['T']:.2f} \u00b0C.**" if abs(dT) >= 0.005 else "**Temperature hardly changed.**"]
     if x["compound"].startswith("saved solution:"):
-        out.append("The saved solution is taken to be at the starting temperature, and heat of mixing is not included.")
+        out.append("The app assumes the saved solution is at the same temperature as the beaker. It counts heat from reactions, but not the small heat of mixing.")
     elif x["dH"] is None:
-        out.append(f"The app has no heat of solution for {what}, so its own heat is left out. The real solution may warm or cool.")
+        out.append(f"The app has no value for the heat released or absorbed when {what} dissolves, so that part is left out. The real solution may warm or cool.")
     elif x["dH"] == 0:
-        out.append(f"{what} takes in or gives off no heat when it dissolves, in the app's data.")
+        out.append(f"According to the app's data, {what} neither absorbs nor releases heat when it dissolves.")
     else:
-        out.append(f"Dissolving {what} {'gives off' if x['dH'] < 0 else 'takes in'} {abs(x['dH']):.3g} kJ per mole. Here {_num(x['mol'])} dissolved: {abs(x['dH'] * x['mol']):.3g} kJ.")
+        out.append(f"Dissolving {what} {'releases' if x['dH'] < 0 else 'absorbs'} heat: {abs(x['dH']):.3g} kJ per mole. You added {_num(x['mol'])}, so that is {abs(x['dH'] * x['mol']):.3g} kJ.")
     rx = x["rxn"]
     if not rx["ok"]:
         out.append("The heat of the reactions could not be worked out for this mixture.")
-    big = sorted((p for p in rx["parts"] if abs(p[2]) > 0.02 * max(abs(rx["kJ"]), abs(x["q_kJ"]), 0.02)), key=lambda p: -abs(p[2]))[:3]
+    big = sorted((p for p in rx["parts"] if abs(p[2]) > 0.02 * max(abs(rx["kJ"]), abs(x["q_kJ"]), 0.02 * x["mass_g"] / 50)), key=lambda p: -abs(p[2]))[:3]
     if big:
-        say = lambda k, n, q: ((f"H\u207a and OH\u207b made {_num(n)} of water" if n > 0 else f"{_num(n)} of water split up") if k == "water" else
-                               f"{_name(k)} {'took up' if n > 0 else 'gave off'} {_num(n)} of H\u207a" if n else f"{_name(k)} changed form") + f" ({abs(q):.3g} kJ {'given off' if q < 0 else 'taken in'})"
-        out.append(f"The reactions {'gave off' if rx['kJ'] < 0 else 'took in'} {abs(rx['kJ']):.3g} kJ in all: " + "; ".join(say(*p) for p in big) + ".")
+        say = lambda k, n, q: ((f"H\u207a and OH\u207b combined to make {_num(n)} of water" if n > 0 else f"{_num(n)} of water split into H\u207a and OH\u207b") if k == "water" else
+                               f"the {_name(k)} {'took up' if n > 0 else 'gave up'} {_num(n)} of H\u207a") + f": {abs(q):.3g} kJ {'released' if q < 0 else 'absorbed'}"
+        out.append(f"The reactions that followed {'released' if rx['kJ'] < 0 else 'absorbed'} {abs(rx['kJ']):.3g} kJ in total:\n" + "\n".join("- " + _cap(say(*p)) for p in big))
     if rx["unknown"]:
-        out.append(f"The app has no reaction heat for {_list(_name(k) for k in rx['unknown'])}, so that part is left out.")
+        out.append(f"The app has no heat value for the reactions of {_list(_name(k) for k in rx['unknown'])}, so that part is left out.")
     if abs(dT) >= 0.005:
-        out.append(f"That heat is shared by {x['mass_g']:.0f} g of solution.")
+        out.append(f"The {x['mass_g']:.0f} g of solution {'absorbed' if dT > 0 else 'supplied'} that heat and {'warmed' if dT > 0 else 'cooled'} by {abs(dT):.2f} \u00b0C.")
     return out
 
 
@@ -253,37 +328,40 @@ def _ionic(was, now, what):
     tot = sum(abs(d[i]) for i in top)
     top = [i for i in top if abs(d[i]) > 0.03 * tot][:3]
     if abs(dI) < 1e-6 or not top:
-        return ["**Ionic strength hardly moved.** Almost no ions were added or lost."]
-    out = [f"**Ionic strength {'rose' if dI > 0 else 'fell'}.** It counts all ions, weighted by charge squared.",
-           ("Mostly from " if dI > 0 else "Mostly from less ") + _list(f"{show_id(i)} ({100 * abs(d[i]) / tot:.0f}%)" for i in top) + "."]
+        return ["**Ionic strength hardly changed.** Almost no ions were added or removed."]
+    out = [f"**Ionic strength {'rose' if dI > 0 else 'fell'} from {_from(was['I'], now['I'])} to {now['I']:.3g} mol/kg.**",
+           "Ionic strength measures how many ions are in the solution. Ions with more charge count for more.",
+           f"Ions behind most of the {'increase' if dI > 0 else 'decrease'}, with their share: " + _list(f"{show_id(i)} ({100 * abs(d[i]) / tot:.0f}%)" for i in top) + "."]
     big = [i for i in top if abs(z.get(i, 0)) > 1]
     if big:
         q = abs(z[big[0]])
-        out.append(f"{show_id(big[0])} has a charge of {q}, so each one counts {q * q} times as much as a single charge.")
+        out.append(f"Each {show_id(big[0])} ion has {q} charges, so it counts {q} \u00d7 {q} = {q * q} times as much as an ion with one charge.")
     if dI < 0 and now["calc"]["water_g"] - was["calc"]["water_g"] > 1:
-        out.append("Added water spreads the ions out.")
+        out.append("The water you added also dilutes the ions.")
     return out
 
 
 def _volume(was, now, b):
     g, dV = b["water_g"] + b["solute_g"], now["volume_mL"] - was["volume_mL"]
-    out = [f"**Volume changed by {dV:+.2f} mL.** You added {g:.4g} g: {b['solute_g']:.3g} g of dissolved chemical and {b['water_g']:.3g} g of water."]
+    out = [f"**Volume {'rose' if dV > 0 else 'fell'} by {abs(dV):.2f} mL.**", f"You added {g:.4g} g in total" + (f": {b['solute_g']:.3g} g of chemical and {b['water_g']:.3g} g of water that came with it." if b["water_g"] > 0.005 * g else ".")]
     if b["solute_g"] > 0.2 * g:
-        out.append("Dissolved material takes up less room than its weight in water, so the volume grows by fewer mL than the grams added.")
+        out.append("Dissolved ions fit closely among the water molecules, so the volume grows by fewer mL than the number of grams you added.")
     if abs(now["T"] - was["T"]) > 1:
         out.append(f"The {'warmer' if now['T'] > was['T'] else 'cooler'} solution also {'expanded' if now['T'] > was['T'] else 'shrank'} slightly.")
-    out.append("The app uses one average density rule for every chemical, so this is an estimate.")
+    out.append("This is an estimate, because the app uses the same average density rule for every chemical.")
     return out
 
 
 def _density(was, now):
     f0, f1, d = was["calc"]["frac"], now["calc"]["frac"], now["density_g_mL"] - was["density_g_mL"]
     if abs(d) < 5e-6:
-        return ["**Density hardly moved.**"]
-    out = [f"**Density {'rose' if d > 0 else 'fell'}.** Dissolved material went from {1000 * f0:.4g} to {1000 * f1:.4g} g per kg of solution, and each g per kg adds about 0.00075 g/mL."]
+        return ["**Density hardly changed.**"]
+    out = [f"**Density {'rose' if d > 0 else 'fell'} from {was['density_g_mL']:.4f} to {now['density_g_mL']:.4f} g/mL.**",
+           f"Dissolved material makes the solution heavier for its volume. Each kg of solution now holds {1000 * f1:.3g} g of it; before, it held {1000 * f0:.3g} g.",
+           "The app adds about 0.00075 g/mL for each gram per kg."]
     dw = now["calc"]["rho_w"] - was["calc"]["rho_w"]
     if abs(dw) > 0.1 * abs(d):
-        out.append(f"The temperature change moved the density of the water itself by {dw:+.4f} g/mL.")
+        out.append(f"The water itself also became {'denser' if dw > 0 else 'less dense'} by {abs(dw):.4f} g/mL, because its temperature changed.")
     return out
 
 
@@ -298,10 +376,16 @@ def table(was, now):
     return [(show_id(i), _num(x) if x > 1e-12 else "0", _num(y) if y > 1e-12 else "0", "rose" if y > x else "fell") for _, i, x, y in sorted(rows, reverse=True)]
 
 
+def plain_name(n):
+    """'sulfuric acid (98 wt%)' -> 'sulfuric acid', 'sodium molybdate dihydrate' -> 'sodium molybdate'."""
+    n = re.sub(r"\s*\([^)]*\)", "", n)
+    return re.sub(r"\s+(anhydrous|\w*hydrate)$", "", n).strip()
+
+
 def explain(was, now, la, formula, scale):
     """{'pH': [paragraphs], 'kappa': ..., 'T', 'I', 'V', 'rho', 'table': rows} for the last addition."""
     led = ledger(was, now, la["brought"])
-    what = "the saved solution" if la.get("solution") else pretty(formula)
+    what = "the saved solution" if la.get("solution") else plain_name(la["name"])
     ph = _ph(was, now, led, la, what, scale) + _ph_model(was, now)
     return {"pH": ph, "kappa": _kappa(was, now, what), "T": _temp(was, now, what), "I": _ionic(was, now, what), "V": _volume(was, now, la["brought"]),
             "rho": _density(was, now), "table": table(was, now), "ledger": led}

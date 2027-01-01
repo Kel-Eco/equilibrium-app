@@ -90,6 +90,7 @@ def _equation(units, frm, to, water):
     left, right = [(x0, show_id(frm))], [(x1, show_id(to))]
     wat = x0 * ox(frm) - x1 * ox(to)                               # waters on the right
     wat += (to == "H2CO3") * x1 - (frm == "H2CO3") * x0            # CO2* is written without its water
+    wat += (frm == "H2BO3-") * x0 - (to == "H2BO3-") * x1          # B(OH)4- holds one more water than its id says
     if h > 0:
         (left if not water else right).append((h, "H\u207a" if not water else "OH\u207b"))
         wat -= h if water else 0
@@ -127,7 +128,7 @@ def reaction(led, name):
     else:
         source = {"water": max(-led["dOH"], 0) + max(-led["free"], 0), "acid": max(led["dH"], 0) + others}
     water = source["water"] > source["acid"]
-    return (_equation(units, lose, gain, water), lose, gain, d[gain],
+    return (_equation(units, lose, gain, False), lose, gain, d[gain],
             d[gain] * abs(units[gain][1] / units[gain][0] - units[lose][1] / units[lose][0]), water)
 
 
@@ -154,110 +155,227 @@ def _details(led, k, x):
     return out + f"That {'took up' if t > 0 else 'released'} {_num(t)} of H\u207a."
 
 
+WATER = "H\u2082O \u21cc H\u207a + OH\u207b"
+RIGHT, LEFT = "shifts right, \u2192", "shifts left, \u2190"
+METALS = {"Ca+2": "Ca\u00b2\u207a", "Mg+2": "Mg\u00b2\u207a"}
+
+
+def _shift(eq, way):
+    return f"**{eq}** &nbsp; ({way})"
+
+
+def _bond(k, gain, up):
+    """What kind of bond forms or breaks when acid system k takes up (up) or gives off H+."""
+    if k == "boric acid":
+        return ("B(OH)\u2084\u207b lets go of the OH\u207b that was held by a covalent B\u2013O bond, and that OH\u207b combines with H\u207a to make water" if up else
+                "Boric acid does not break off its own H\u207a. Its boron forms a covalent B\u2013O bond with OH\u207b from a water molecule, which leaves H\u207a behind")
+    kind = {"ammonium": "N\u2013H", "tris": "N\u2013H", "hydrofluoric acid": "H\u2013F"}.get(k, "O\u2013H")
+    if up:
+        t = {"N\u2013H": "Each H\u207a forms a covalent N\u2013H bond, using the nitrogen's lone pair of electrons", "H\u2013F": "Each H\u207a forms a covalent H\u2013F bond"}.get(
+            kind, f"Each H\u207a forms a covalent O\u2013H bond with an oxygen on the {_name(k)}")
+        if k == CARB and gain == "H2CO3":
+            t += ", and nearly all of the product then splits into CO\u2082 and water"
+        if k == "molybdate" and "7" in gain:
+            t += ", and the molybdate groups join through covalent Mo\u2013O\u2013Mo bridges, releasing water"
+        return t
+    if k == CARB and gain != "CO3-2":
+        return "CO\u2082 forms a covalent C\u2013O bond with water, and the product then releases H\u207a"
+    if k == "molybdate" and gain == "MoO4-2":
+        return "Water breaks some of the covalent Mo\u2013O\u2013Mo bridges or O\u2013H bonds in the molybdate, which releases H\u207a"
+    return f"A covalent {kind} bond breaks each time, which releases H\u207a"
+
+
+def _charge(led, k, x):
+    """Charge bookkeeping for one H+ moved in system k."""
+    lose, gain = x[1], x[2]
+    units = led["b"].sys[k]
+    z = units[lose][1] if led["took"][k] > 0 else units[gain][1]
+    if led["took"][k] > 0:
+        return f"cancels one negative charge on the {_name(k)}" if z < 0 else f"gives the {_name(k)} one positive charge"
+    return f"leaves one negative charge behind on the {_name(k)}" if z < 0 else f"carries away the positive charge that the {_name(k)} had"
+
+
+def _spectators(led, la, acid):
+    """A sentence about the ions that came along and do not bond with anything."""
+    ids = [i for i, n in la["brought"]["ions"].items() if n > 0 and i not in ("SbOTart-",) and i not in METALS]
+    out = ""
+    if ids:
+        out = f"The {_list(show_id(i) for i in ids)} ions that came with it form no bonds. Water molecules simply surround them (ion\u2013dipole attraction)."
+    if "SbOTart-" in la["brought"]["ions"]:
+        out += (" " if out else "") + "The antimony stays held by the tartrate in a coordination complex (a chelate). The app treats that complex as one ion that does not react."
+    return out
+
+
 def _ph(was, now, led, la, what, scale):
     p0, p1 = was["ph_scales"][scale], now["ph_scales"][scale]
     d = p1 - p0
+    a, b = led["a"], led["b"]
     free, took, mine = led["free"], led["took"], list(led["acids"])
     ordered = sorted(took, key=lambda k: -abs(took[k]))
     size = max([abs(free), abs(led["dH"]), abs(led["dOH"])] + [abs(v) for v in took.values()])
     old = [k for k in ordered if k not in mine]
+    made = max(-free, 0.0) - led["dOH"]                     # > 0: H+ and OH- recombined to this much water; < 0: water split
     moves = abs(d) >= 0.005
     n = 2 if abs(d) >= 0.02 else 3
     out = [f"**pH {'rose' if d > 0 else 'fell'} by {abs(d):.{n}f}, from {p0:.{n}f} to {p1:.{n}f}.**" if moves else f"**pH hardly changed. It is still {p1:.2f}.**"]
-    so = f", so pH {'rises' if d > 0 else 'falls'}" if moves else ""
     final = "rises" if d > 0 else "falls"
+    balance = " The app finds the pH by solving for the one H\u207a value at which all the charges add up to zero."
 
     if la.get("solution"):
-        out.append("The saved solution contains its own acids, bases and salts. They mixed with what was already in the beaker, and all the reactions settled to a new balance. "
+        out.append("The saved solution contains its own acids, bases and salts. They mixed with what was already in the beaker, and every equilibrium shifted until it was balanced again. "
                    "See **What reacted?** under the numbers for the result.")
         return out
+    spect = _spectators(led, la, free > 0)
     if not mine and not free:
         if la["brought"]["water_g"] > 5 * la["brought"]["solute_g"]:
-            out.append("You added mostly water, which dilutes the acids and bases already in the beaker.")
+            out.append("You added mostly water, which dilutes the acids and bases already in the beaker. Their equilibria shift to match the lower concentrations.")
         else:
-            out.append(f"{_cap(what)} does not take up or release H\u207a. Its ions do crowd around H\u207a and the other ions, which changes how strongly they act (their activity)."
-                       + (" That alone shifts the pH." if moves else ""))
+            out.append(f"{_cap(what)} does not bond with H\u207a or OH\u207b, and it does not release any.")
+            if spect:
+                out.append(spect)
+            out.append("Its ions do attract H\u207a, OH\u207b and the other ions and partly shield them from each other. That changes how strongly they act (their activity)"
+                       + (", so the equilibria shift a little and pH " + final + "." if moves else ", but too little to change the pH noticeably."))
         return out
 
     shown = []
+    used_water = False
+
+    def water_step(lead_right, lead_left):
+        """The water equilibrium, when it moved by a share worth showing."""
+        nonlocal used_water
+        used_water = True
+        if made < 0:
+            out.append(f"{lead_right}  \n{_shift(WATER, RIGHT)}")
+        else:
+            out.append(f"{lead_left}  \n{_shift(WATER, LEFT)}")
+
+    def system_step(k, lead):
+        x = reaction(led, k)
+        if not x:
+            return None
+        out.append(f"{lead}  \n{_shift(x[0], RIGHT)}  \n{_bond(k, x[2], took[k] > 0)}. {_details(led, k, x)}")
+        shown.append(k)
+        return x
+
     if free:
         acid = free > 0
         ion = "H\u207a" if acid else "OH\u207b"
-        if acid and "sulfuric acid (2nd step)" in mine:
-            out.append(f"{_cap(what)} is a strong acid. Every molecule gives up its first H\u207a, which released {_num(free)} of H\u207a.")
-        else:
-            out.append(f"{_cap(what)} is a strong {'acid' if acid else 'base'}. It splits completely in water, which released {_num(free)} of {ion}.")
-        sign = 1 if acid else -1
+        first = acid and "sulfuric acid (2nd step)" in mine
+        out.append(f"{_cap(what)} is a strong {'acid' if acid else 'base'}. " + (
+            f"Every molecule gives up its first H\u207a, which released {_num(free)} of H\u207a." if first else f"It splits completely in water, which released {_num(free)} of {ion}."))
+        if first and took["sulfuric acid (2nd step)"] < -0.02 * free:
+            system_step("sulfuric acid (2nd step)", "The hydrogen sulfate that is left can give up its second H\u207a:")
         own = {k: -v for k, v in took.items() if acid and v < -0.02 * free}
-        fate = [(sign * v, f"was taken up by {_name(k)}" if acid else f"reacted with H\u207a from {_name(k)}") for k, v in took.items()]
-        fate += [(led["dH"], "stayed in the water as free H\u207a"), (-led["dOH"], "combined with OH\u207b to make water")] if acid else \
-                [(led["dOH"], "stayed in the water as free OH\u207b"), (-led["dH"], "combined with H\u207a to make water")]
+        fate = [(v if acid else -v, f"bonded to {_name(k)}" if acid else f"took H\u207a from {_name(k)}, making water") for k, v in took.items()]
+        fate += [(led["dH"], "stayed as free H\u207a"), (-led["dOH"], "combined with OH\u207b to make water")] if acid else \
+                [(led["dOH"], "stayed as free OH\u207b"), (-led["dH"], "combined with free H\u207a to make water")]
         fate = sorted((f for f in fate if f[0] > 0.0005 * abs(free)), reverse=True)[:3]
         if fate:
             tot = max(abs(free), sum(f for f, _ in fate))
-            head = (f"The {_list(_name(k) for k in own)} released another {_num(sum(own.values()))} of H\u207a. Of all this H\u207a:" if own else f"Of this {ion}:")
-            out.append(head + "\n" + "\n".join(f"- {_pct(f / tot)} {t}" for f, t in fate))
-        if moves and (d < 0) == acid and fate and any("stayed" in t and f > 0.05 * tot for f, t in fate):
-            out.append("More free H\u207a means a lower pH." if acid else "More OH\u207b leaves less free H\u207a, and that means a higher pH.")
+            out.append((f"Of all the H\u207a released:" if own else f"Of this {ion}:") + "\n" + "\n".join(f"- {_cap(_pct(f / tot))} {t}" for f, t in fate))
+        for k in ordered:
+            if k in shown or len(shown) >= 2 or abs(took[k]) < 0.02 * size or (took[k] > 0) != acid:
+                continue
+            system_step(k, ("The " + _name(k) + " already in the beaker " + ("bonds with added H\u207a:" if acid else "gives up H\u207a, which the added OH\u207b removes as water:")))
+        more = f"More {ion} in the water means H\u207a and OH\u207b meet more often, so they recombine faster than water splits."
+        if made > 0:
+            water_step("", f"{more} This pushes the water equilibrium toward H\u2082O, until the two rates match again:")
+        if moves and (d < 0) == acid:
+            out.append("At the new balance there is more free H\u207a and less OH\u207b, so pH is lower." if acid else "At the new balance there is more OH\u207b and less free H\u207a, so pH is higher.")
+        ions = [i for i in la["brought"]["ions"] if b.z.get(i, 0) * (-1 if acid else 1) > 0]
+        if ions:
+            out.append(f"**Charge check:** the {_list(show_id(i) for i in ions)} that came with it balances the charge of the {ion}, or of whatever the {ion} reacted to form." + balance)
+        elif first:
+            out.append("**Charge check:** each H\u207a released leaves one negative charge on the sulfate, so + and \u2212 stay equal." + balance)
     else:
         net = sum(took[k] for k in mine)
         up = net > 0
-        forms = [i for k in mine if took[k] * net > 0 and abs(took[k]) > 0.01 * abs(net) for i in led["forms"][k]]
         k = max(mine, key=lambda k: abs(took[k]))
-        forms = forms or list(led["forms"][k])
-        words, many = _words(forms)
-        x = reaction(led, k)
-        water = x[5] if x else led["dOH"] * (1 if up else -1) > 0
+        forms = [i for j in mine if took[j] * net > 0 and abs(took[j]) > 0.01 * abs(net) for i in led["forms"][j]] or list(led["forms"][k])
         give, take = ([j for j in mine if took[j] * g > 0 and abs(took[j]) > 0.05 * abs(took[k])] for g in (-1, 1))
         givers = [j for j in old if took[j] * net < 0 and abs(took[j]) > 0.3 * abs(net)]
         both = bool(give and take)                # e.g. ammonium carbonate: one ion gives H+ to the other
-        if both:
-            (gw, gm), (tw, tm) = (_words([i for j in x_ for i in led["forms"][j]]) for x_ in (give, take))
-            words, forms = f"{gw} and {tw}", ["NH4+"]
-        out.append(f"{_cap(what)} adds {words} to the water." if any(i in WORDS and WORDS[i].lower() not in what.lower() for i in forms) else f"{_cap(what)} dissolves in the water.")
-        they = "These ions" if many else "It"
-        s1 = "" if many else "s"
+        words, many = _words([i for j in give + take for i in led["forms"][j]] if both else forms)
+        adds = both or any(i in WORDS and WORDS[i].lower() not in what.lower() for i in forms)
+        out.append(f"{_cap(what)} adds {words} to the water." if adds else f"{_cap(what)} dissolves in the water.")
+        if spect:
+            out.append(spect)
         agrees = d * net > 0 or not moves
-        if up:
-            act = (f"{they} take{s1} H\u207a from the {_list(_name(j) for j in givers)} already in the beaker" if givers else
-                   f"{they} take{s1} H\u207a from water molecules and leave{s1} OH\u207b behind" if water else f"{they} take{s1} up H\u207a that was free in the water")
-            tail = "With more OH\u207b there is less free H\u207a" if water and not givers else "That leaves less free H\u207a"
-        else:
-            act = (f"{they} give{s1} H\u207a to the {_list(_name(j) for j in givers)} already in the beaker" if givers else
-                   f"{they} give{s1} up H\u207a, which uses up OH\u207b" if water else f"{they} give{s1} up H\u207a to the water")
-            tail = "With less OH\u207b there is more free H\u207a" if water and not givers else "That leaves more free H\u207a"
+        splits = up and made < 0 and -made > 0.3 * abs(net)
+        x = None
         if both:
-            q = [sum(abs(took[j]) for j in x_) for x_ in (give, take)]
-            out.append(f"The {gw} give{'' if gm else 's'} up H\u207a ({_num(q[0])}), and the {tw} take{'' if tm else 's'} up H\u207a ({_num(q[1])}). "
-                       + (f"{'More is taken up than given up' if up else 'More is given up than taken up'}{so}." if moves and agrees else "The two nearly cancel, so the pH barely moves." if not moves else
-                          f"The two nearly cancel, so smaller effects decide and pH {final}."))
-        elif agrees:
-            out.append(f"{act}. {tail}{so}." if moves else f"{act}, but too little to change the pH noticeably.")
+            g, t = max(give, key=lambda j: -took[j]), max(take, key=lambda j: took[j])
+            system_step(g, f"The {_name(g)} gives up H\u207a:")
+            system_step(t, f"The {_name(t)} bonds with H\u207a:")
+            q = [sum(abs(took[j]) for j in s_) for s_ in (give, take)]
+            out.append(f"Most of the H\u207a passes from the {_name(g)} to the {_name(t)}. " if min(q) > 0.5 * max(q) else "")
+            out[-1] += ("The two nearly cancel, so the pH barely moves." if not moves else
+                        f"{'More is bonded than given up' if up else 'More is given up than bonded'} ({_num(q[1] if up else q[0])} against {_num(q[0] if up else q[1])}), so free H\u207a "
+                        f"{'falls and pH rises' if up else 'rises and pH falls'}." if agrees else f"The two nearly cancel, so activity effects decide and pH {final}.")
+            out.append("**Charge check:** moving an H\u207a from one ion to another moves its charge with it, so + and \u2212 stay equal." + balance)
         else:
-            out.append(f"{act}. Alone, that would {'raise' if up else 'lower'} the pH. Here other effects are larger: the added ions change how strongly H\u207a acts (its activity) and shift the other balances, so pH {final}.")
-        if x:
-            out.append(f"**{x[0]}**  \n{_details(led, k, x)}")
-            shown.append(k)
-    for k in ordered:
-        if len(shown) >= 2 or k in shown or abs(took[k]) < 0.02 * size:
-            continue
-        x = reaction(led, k)
-        if x:
-            lead = f"The {_name(k)} {'from ' + what if k in mine else 'already in the beaker'} {'took up' if took[k] > 0 else 'gave up'} H\u207a:"
-            out.append(f"{lead}  \n**{x[0]}**  \n{_details(led, k, x)}")
-            shown.append(k)
+            kw, many = _words(list(led["forms"][k]))
+            they = f"The {kw}" if adds else "It"
+            many = many and adds
+            s1 = "" if many else "s"
+            x = system_step(k, f"{they} bond{s1} with free H\u207a:" if up else
+                            ("It bonds with OH\u207b from water:" if k == "boric acid" and not many else f"{they} react{s1} with water and release{s1} H\u207a:" if any("7" in i for i in led["forms"][k]) else f"{they} give{s1} up H\u207a:"))
+            if givers:
+                for j in givers[:1]:
+                    system_step(j, f"That {'lowers' if up else 'raises'} free H\u207a, so the {_name(j)} already in the beaker "
+                                + ("gives up H\u207a to replace most of it:" if up else "bonds with most of it:"))
+                if agrees and moves:
+                    out.append(f"The replacement is not quite complete, so there is {'less' if up else 'more'} free H\u207a at the new balance and pH is {'higher' if up else 'lower'}." if up else
+                               "A little stays free, so there is more free H\u207a at the new balance and pH is lower.")
+            elif splits:
+                water_step("That lowers free H\u207a, so more water splits to replace part of it:", "")
+                out.append(f"The {_name(k)} bonds with most of that new H\u207a too, and the OH\u207b stays behind. At the new balance there is less free H\u207a and more OH\u207b, so pH is higher."
+                           if moves and agrees else f"The {_name(k)} bonds with most of that new H\u207a too.")
+                out.append("**Why more water splits:** water is always splitting into H\u207a and OH\u207b, and the two are always recombining (autoionization). With less free H\u207a they recombine less often, "
+                           f"while the splitting carries on. OH\u207b builds up until the two rates match again. The overall reaction of the {_name(k)} with water is called {'base ionization' if x and b.z.get(x[1]) == 0 else 'hydrolysis'}"
+                           + (f":  \n**{_equation(b.sys[k], x[1], x[2], True)}**" if x else "."))
+            else:
+                if made > 0 and not up:
+                    water_step("", "With more H\u207a in the water, H\u207a and OH\u207b meet and recombine more often. That pushes the water equilibrium toward H\u2082O until the two rates match again:")
+                elif made < 0 and up:
+                    water_step("That lowers free H\u207a, so H\u207a and OH\u207b recombine less often and slightly more water splits:", "")
+                if moves and agrees:
+                    out.append("At the new balance there is less free H\u207a and more OH\u207b, so pH is higher." if up else
+                               "At the new balance there is more free H\u207a and less OH\u207b, so pH is lower.")
+            if not agrees:
+                out.append(f"Alone, that would {'raise' if up else 'lower'} the pH. Here other effects are larger: the added ions change how strongly H\u207a acts (its activity) and shift the other equilibria, so pH {final}.")
+            elif not moves:
+                out.append("The shift is too small to change the pH noticeably.")
+            if x:
+                one = _charge(led, k, x)
+                if givers and reaction(led, givers[0]):
+                    other = _charge(led, givers[0], reaction(led, givers[0]))
+                    t = f"each H\u207a that bonds {one if up else other}, and each H\u207a given up {other if up else one}. The two match, so + and \u2212 stay equal."
+                elif splits:
+                    t = (f"each H\u207a bonded {one}, and the OH\u207b left behind {'takes its place' if 'cancels' in one else 'balances it'}. "
+                         f"The {_name(k)} bonded {_num(net)} of H\u207a, and OH\u207b rose by {_num(led['dOH'])}.")
+                else:
+                    t = f"each H\u207a {'bonded' if up else 'given up'} {one}, so + and \u2212 stay equal."
+                out.append("**Charge check:** " + t + balance)
     moved = abs(free) + sum(abs(took[k]) for k in mine)
     helper = next((k for k in old if abs(took[k]) > 0.5 * moved), None)
     if helper and moved > 1e-7 and abs(d) < 1 and not any("Alone, that would" in t for t in out):
-        out.append(f"**Buffering:** the {_name(helper)} already in the beaker {'took up' if took[helper] > 0 else 'supplied'} most of the H\u207a involved, so the pH changed only a little.")
-    elif not now["open_air"] and max(led["a"].n.get("H+", 0), led["a"].n.get("OH-", 0)) < 1e-5 * led["a"].w and not was["adds"] and (was.get("fill") or {}).get("S", 0) == 0 and moved > 0 and abs(d) >= 0.3:
+        out.append(f"**Buffering:** the {_name(helper)} already in the beaker {'bonded with' if took[helper] > 0 else 'supplied'} most of the H\u207a involved, so the pH changed only a little.")
+    elif not now["open_air"] and max(a.n.get("H+", 0), a.n.get("OH-", 0)) < 1e-5 * a.w and not was["adds"] and (was.get("fill") or {}).get("S", 0) == 0 and moved > 0 and abs(d) >= 0.3:
         out.append("**Why such a big change?** The water had no buffer" + (", so even a very small amount of H\u207a or OH\u207b moves the pH a lot." if moved < 5e-4 else " to absorb the added acid or base."))
     if now["open_air"]:
-        c0, c1 = (sum(s.n.get(i, 0) for i in s.sys.get(CARB, {})) for s in (led["a"], led["b"]))
+        c0, c1 = (sum(s_.n.get(i, 0) for i in s_.sys.get(CARB, {})) for s_ in (a, b))
         g = c1 - c0 - led["acids"].get(CARB, 0)
         if abs(g) > 0.02 * size:
             out.append(f"The beaker is open, so {_num(g)} of CO\u2082 also {'came in from' if g > 0 else 'left to'} the air. Alone, that {'lowers' if g > 0 else 'raises'} the pH.")
-    return out
+    if CARB in shown and any(b.n.get(p, 0) > 0.02 * sum(b.n.get(i, 0) for i in b.sys[CARB]) for p in PAIRS):
+        out.append("Some of the carbonate is also held in ion pairs with Mg\u00b2\u207a and Ca\u00b2\u207a, by the attraction of opposite charges.")
+    metal = [m for i, m in METALS.items() if b.n.get(i, 0) > 1e-5 * b.w]
+    grab = [k for k in ("citric acid", "tartaric acid", "oxalic acid") if sum(b.n.get(i, 0) for i in b.sys.get(k, {})) > 1e-5 * b.w]
+    if metal and grab:
+        out.append(f"**Left out:** in a real solution, {_list(metal)} also form{'s' if len(metal) == 1 else ''} coordination complexes with {_list(_name(k) for k in grab)}. The app does not calculate them yet, so the real pH and free "
+                   "ion amounts will differ.")
+    return [t for t in out if t]
 
 
 def _ph_model(was, now):
@@ -345,7 +463,7 @@ def _volume(was, now, b):
     g, dV = b["water_g"] + b["solute_g"], now["volume_mL"] - was["volume_mL"]
     out = [f"**Volume {'rose' if dV > 0 else 'fell'} by {abs(dV):.2f} mL.**", f"You added {g:.4g} g in total" + (f": {b['solute_g']:.3g} g of chemical and {b['water_g']:.3g} g of water that came with it." if b["water_g"] > 0.005 * g else ".")]
     if b["solute_g"] > 0.2 * g:
-        out.append("Dissolved ions fit closely among the water molecules, so the volume grows by fewer mL than the number of grams you added.")
+        out.append("Ions pull the water molecules around them closer together (electrostriction), so the volume grows by fewer mL than the number of grams you added.")
     if abs(now["T"] - was["T"]) > 1:
         out.append(f"The {'warmer' if now['T'] > was['T'] else 'cooler'} solution also {'expanded' if now['T'] > was['T'] else 'shrank'} slightly.")
     out.append("This is an estimate, because the app uses the same average density rule for every chemical.")
@@ -405,7 +523,12 @@ def other_change(key, was, now, temp_x):
         hot = dT > 0
         if temp_x and key in ("pH", "kappa"):
             row = temp_x["rows"][0] if key == "pH" else temp_x["rows"][-1]
-            return [f"**{row[0]}: {row[1]} \u2192 {row[2]}.** {row[3]}"]
+            t = [f"**{row[0]}: {row[1]} \u2192 {row[2]}.** {row[3]}"]
+            if key == "pH":
+                t += [(f"Splitting water absorbs heat, so {'warming' if hot else 'cooling'} pushes this equilibrium toward ").strip()
+                      + (" H\u207a and OH\u207b:" if hot else " H\u2082O:") + f"  \n{_shift(WATER, RIGHT if hot else LEFT)}",
+                      "H\u207a and OH\u207b always form or disappear in pairs, so this alone keeps the charges balanced. Other acids shift too, each according to whether losing H\u207a absorbs or releases heat."]
+            return t
         return {"T": [f"**You {'heated' if hot else 'cooled'} the beaker** from {was['T']:.4g} to {now['T']:.4g} \u00b0C."],
                 "V": [f"**{'Warm water expands' if hot else 'Cooling changes the volume of the water'}.** Nothing was added or lost."],
                 "rho": [f"**The same mass now fills {'more' if d < 0 else 'less'} space,** because the temperature changed."],
@@ -415,8 +538,12 @@ def other_change(key, was, now, temp_x):
     gas = f"{_num(g)} of CO\u2082 {'came in from' if g > 0 else 'left to'} the air." if abs(g) > 1e-12 else "No CO\u2082 moved."
     if abs(g) <= 1e-12:
         return [f"**No change.** {gas}"]
-    return {"pH": [f"**{gas}**", "CO\u2082 forms carbonic acid in water, which gives off H\u207a, so " + ("taking it in lowers the pH." if g > 0 else "losing it raises the pH."),
-                   "**CO\u2082 + H\u2082O \u21cc HCO\u2083\u207b + H\u207a**"],
+    co2 = "CO\u2082*(aq) + H\u2082O \u21cc HCO\u2083\u207b + H\u207a"
+    return {"pH": [f"**pH {'rose' if d > 0 else 'fell'}. {gas}**" if abs(d) >= 0.005 else f"**pH hardly changed.** {gas}",
+                   (f"More dissolved CO\u2082 pushes this equilibrium toward H\u207a:  \n{_shift(co2, RIGHT)}  \nCO\u2082 forms a covalent C\u2013O bond with water, and the product then releases H\u207a." if g > 0 else
+                    f"Less dissolved CO\u2082 pulls this equilibrium back:  \n{_shift(co2, LEFT)}  \nHCO\u2083\u207b bonds with H\u207a and becomes CO\u2082 and water, which uses up H\u207a."),
+                   (f"The extra H\u207a also recombines with OH\u207b:  \n{_shift(WATER, LEFT)}" if g > 0 else f"With less H\u207a, more water splits:  \n{_shift(WATER, RIGHT)}"),
+                   "**Charge check:** CO\u2082 has no charge. Each H\u207a it releases comes with one HCO\u2083\u207b, so + and \u2212 stay equal."],
             "kappa": [f"**{gas}** That changes the amounts of H\u207a, OH\u207b, HCO\u2083\u207b and CO\u2083\u00b2\u207b, which carry current."],
             "I": [f"**{gas}** That changes the amounts of charged carbonate species."],
             "T": ["**No change.** The app ignores the small heat of CO\u2082 moving in or out."]}.get(key, [f"**Hardly any change.** {gas} Its mass is very small."])

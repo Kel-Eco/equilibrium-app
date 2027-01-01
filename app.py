@@ -567,7 +567,9 @@ def main():
                 with col.container(horizontal=True, gap=6, wrap=True, vertical_alignment="center"):
                     if was:
                         with st.popover(f"\u0394 {change_size(*shown[key], was, r)}", key=f"dx_{key}"):
-                            st.markdown(add_explain.text(added[key] if added else add_explain.other_change(key, was, r, temp_x)))
+                            st.markdown(add_explain.text(added[key] if added else add_explain.other_change(key, was, r, temp_x, scale)))
+                            if key == "pH":
+                                st.caption("Free H\u207a means H\u207a that is attached only to water molecules (H\u2083O\u207a).")
                     if st.button("\u0192", key=f"eqb_{key}", help="Show the equation behind this value"):
                         st.session_state.eq_focus, st.session_state.eq_from = ph_scales.NODE[scale] if key == "pH" else METRIC_NODE[key], "value"
             if was:

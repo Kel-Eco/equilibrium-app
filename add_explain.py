@@ -164,6 +164,9 @@ def _shift(eq, way):
     return f"**{eq}** &nbsp; ({way})"
 
 
+CO2_STEPS = ("CO\u2082 first forms a covalent C\u2013O bond with water, making carbonic acid (H\u2082CO\u2083). One of its O\u2013H bonds then breaks, which releases H\u207a")
+
+
 def _bond(k, gain, up):
     """What kind of bond forms or breaks when acid system k takes up (up) or gives off H+."""
     if k == "boric acid":
@@ -174,12 +177,13 @@ def _bond(k, gain, up):
         t = {"N\u2013H": "Each H\u207a forms a covalent N\u2013H bond, using the nitrogen's lone pair of electrons", "H\u2013F": "Each H\u207a forms a covalent H\u2013F bond"}.get(
             kind, f"Each H\u207a forms a covalent O\u2013H bond with an oxygen on the {_name(k)}")
         if k == CARB and gain == "H2CO3":
-            t += ", and nearly all of the product then splits into CO\u2082 and water"
+            t = ("Each H\u207a forms a covalent O\u2013H bond with an oxygen on HCO\u2083\u207b, making carbonic acid (H\u2082CO\u2083). Nearly all of it then breaks a C\u2013O bond, "
+                 "which leaves CO\u2082 and water")
         if k == "molybdate" and "7" in gain:
             t += ", and the molybdate groups join through covalent Mo\u2013O\u2013Mo bridges, releasing water"
         return t
     if k == CARB and gain != "CO3-2":
-        return "CO\u2082 forms a covalent C\u2013O bond with water, and the product then releases H\u207a"
+        return CO2_STEPS
     if k == "molybdate" and gain == "MoO4-2":
         return "Water breaks some of the covalent Mo\u2013O\u2013Mo bridges or O\u2013H bonds in the molybdate, which releases H\u207a"
     return f"A covalent {kind} bond breaks each time, which releases H\u207a"
@@ -514,7 +518,75 @@ def text(lines):
     return "\n\n".join(l.replace("CO\u2082*", "CO\u2082\\*").replace("~", "\\~") for l in lines)
 
 
-def other_change(key, was, now, temp_x):
+def co2_routes(was, now):
+    """Where the H+ went when CO2 entered (or came from, when it left). Amounts in mol, positive when CO2 entered:
+    dissolved CO2 that became HCO3- = free H+ gained + OH- used + CO3-2 used + H+ bonded by other systems."""
+    led = ledger(was, now, {"acids": {}, "ions": {}})
+    a, b = led["a"], led["b"]
+    ch = lambda i: b.n.get(i, 0) - a.n.get(i, 0)
+    co3 = ch("CO3-2") + sum(ch(p) for p in PAIRS)
+    routes = {"free": led["dH"], "OH": -led["dOH"], "CO3": -co3}
+    routes.update({k: v for k, v in led["took"].items() if k != CARB})
+    return led, ch("HCO3-") + co3, routes
+
+
+def _co2_ph(was, now, g, gas, scale):
+    """The pH text after CO2 moved between the beaker and the air."""
+    led, made, routes = co2_routes(was, now)
+    p0, p1 = (r["ph_scales"][scale] if scale else r["pH"] for r in (was, now))
+    p = p1 - p0
+    n = 2 if abs(p) >= 0.02 else 3
+    came = g > 0
+    sign = 1 if came else -1
+    way = RIGHT if came else LEFT
+    out = [(f"**pH {'rose' if p > 0 else 'fell'} by {abs(p):.{n}f}, from {p0:.{n}f} to {p1:.{n}f}.** " if abs(p) >= 0.005 else f"**pH hardly changed. It is still {p1:.2f}.** ") + gas]
+    total = sum(max(sign * v, 0) for v in routes.values())
+    top = sorted((k for k in routes if sign * routes[k] > 0.15 * total), key=lambda k: -sign * routes[k])[:2]
+    made = sign * made
+    if made <= 0 or not top:
+        return out + ["Almost none of it reacted, so the pH did not change noticeably."]
+    side = "to the right" if came else "to the left"
+    for m, k in enumerate(top):
+        start = ("More dissolved CO\u2082" if came else "Less dissolved CO\u2082") + (" also" if m else "") + " shifts"
+        if k == "free":
+            out.append(f"{start} this equilibrium {side}, {'making' if came else 'using up'} equal amounts of HCO\u2083\u207b and H\u207a:  \n"
+                       + _shift("CO\u2082*(aq) + H\u2082O \u21cc HCO\u2083\u207b + H\u207a", way) + "  \n"
+                       + (CO2_STEPS + "." if came else _bond(CARB, "H2CO3", True) + "."))
+        elif k == "OH":
+            out.append(f"{start} this equilibrium {side}, which {'uses up' if came else 'releases'} OH\u207b:  \n"
+                       + _shift("CO\u2082*(aq) + OH\u207b \u21cc HCO\u2083\u207b", way) + "  \n"
+                       + ("In this net reaction OH\u207b ends up joined to the carbon by a covalent C\u2013O bond." if came else
+                          "In this net reaction HCO\u2083\u207b breaks a C\u2013O bond and lets go of OH\u207b."))
+        elif k == "CO3":
+            out.append(f"{start} this equilibrium {side}, which {'uses up' if came else 'makes'} CO\u2083\u00b2\u207b:  \n"
+                       + _shift("CO\u2082*(aq) + CO\u2083\u00b2\u207b + H\u2082O \u21cc 2 HCO\u2083\u207b", way) + "  \n"
+                       + ("In this net reaction CO\u2082 joins with water and passes an H\u207a to CO\u2083\u00b2\u207b, which bonds with it (covalent O\u2013H)." if came else
+                          "In this net reaction one HCO\u2083\u207b passes its H\u207a to another. The first becomes CO\u2083\u00b2\u207b, and the second becomes CO\u2082 and water."))
+        else:
+            x = reaction(led, k)
+            out.append(f"{start} this equilibrium {side}:  \n" + _shift("CO\u2082*(aq) + H\u2082O \u21cc HCO\u2083\u207b + H\u207a", way)
+                       + f"  \nThe {_name(k)} in the beaker {'bonds with' if came else 'supplies'} most of that H\u207a" + (f":  \n{_shift(x[0], RIGHT)}" if x else "."))
+    if came:
+        f = min(made / g, 1.0)
+        out.append(f"{_cap(_pct(f))} of the CO\u2082 that came in became HCO\u2083\u207b." + (" The rest stayed as dissolved CO\u2082*." if f < 0.995 else ""))
+    else:
+        out.append(f"In all, {_num(made)} of CO\u2082 formed from HCO\u2083\u207b and CO\u2083\u00b2\u207b to replace part of what left. The rest was already dissolved as CO\u2082*." if made < 0.995 * -g else
+                   "Nearly all of it formed from HCO\u2083\u207b and CO\u2083\u00b2\u207b.")
+    if abs(p) >= 0.005:
+        k = top[0]
+        out.append({"free": "The added H\u207a lowers the pH." if came else "Using up H\u207a raises the pH.",
+                    "OH": "With less OH\u207b, free H\u207a recombines less often, so it rises and pH falls." if came else "With more OH\u207b, free H\u207a recombines more often, so it falls and pH rises.",
+                    "CO3": ("There is now more CO\u2082* for each HCO\u2083\u207b. In CO\u2082* + H\u2082O \u21cc HCO\u2083\u207b + H\u207a, that means more free H\u207a, so pH falls." if came else
+                            "There is now less CO\u2082* for each HCO\u2083\u207b. In CO\u2082* + H\u2082O \u21cc HCO\u2083\u207b + H\u207a, that means less free H\u207a, so pH rises.")}.get(
+                        k, f"The {_name(k)} acts as a buffer, so free H\u207a changes only by what is left over, and pH {'falls' if came else 'rises'}."))
+    out.append("**Charge check:** " + {"free": "CO\u2082 has no charge. HCO\u2083\u207b and H\u207a form or disappear in equal amounts, so + and \u2212 stay equal.",
+                                       "OH": "CO\u2082 has no charge. One OH\u207b is exchanged for one HCO\u2083\u207b, so + and \u2212 stay equal.",
+                                       "CO3": "CO\u2082 has no charge. One CO\u2083\u00b2\u207b is exchanged for two HCO\u2083\u207b, so + and \u2212 stay equal."}.get(
+                                           top[0], f"CO\u2082 has no charge. Each HCO\u2083\u207b that forms or disappears is matched by one H\u207a moving on or off the {_name(top[0])}."))
+    return out
+
+
+def other_change(key, was, now, temp_x, scale=None):
     """Why a number moved after heating, cooling or opening the lid. temp_x: the temperature explanation, or None."""
     dT = now["T"] - was["T"]
     d = {"pH": now["pH"] - was["pH"], "kappa": now["kappa_mScm"] - was["kappa_mScm"], "T": dT, "I": now["I"] - was["I"], "V": now["volume_mL"] - was["volume_mL"],
@@ -538,12 +610,7 @@ def other_change(key, was, now, temp_x):
     gas = f"{_num(g)} of CO\u2082 {'came in from' if g > 0 else 'left to'} the air." if abs(g) > 1e-12 else "No CO\u2082 moved."
     if abs(g) <= 1e-12:
         return [f"**No change.** {gas}"]
-    co2 = "CO\u2082*(aq) + H\u2082O \u21cc HCO\u2083\u207b + H\u207a"
-    return {"pH": [f"**pH {'rose' if d > 0 else 'fell'}. {gas}**" if abs(d) >= 0.005 else f"**pH hardly changed.** {gas}",
-                   (f"More dissolved CO\u2082 pushes this equilibrium toward H\u207a:  \n{_shift(co2, RIGHT)}  \nCO\u2082 forms a covalent C\u2013O bond with water, and the product then releases H\u207a." if g > 0 else
-                    f"Less dissolved CO\u2082 pulls this equilibrium back:  \n{_shift(co2, LEFT)}  \nHCO\u2083\u207b bonds with H\u207a and becomes CO\u2082 and water, which uses up H\u207a."),
-                   (f"The extra H\u207a also recombines with OH\u207b:  \n{_shift(WATER, LEFT)}" if g > 0 else f"With less H\u207a, more water splits:  \n{_shift(WATER, RIGHT)}"),
-                   "**Charge check:** CO\u2082 has no charge. Each H\u207a it releases comes with one HCO\u2083\u207b, so + and \u2212 stay equal."],
+    return {"pH": _co2_ph(was, now, g, gas, scale),
             "kappa": [f"**{gas}** That changes the amounts of H\u207a, OH\u207b, HCO\u2083\u207b and CO\u2083\u00b2\u207b, which carry current."],
             "I": [f"**{gas}** That changes the amounts of charged carbonate species."],
             "T": ["**No change.** The app ignores the small heat of CO\u2082 moving in or out."]}.get(key, [f"**Hardly any change.** {gas} Its mass is very small."])

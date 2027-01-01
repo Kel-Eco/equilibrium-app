@@ -2,7 +2,7 @@
 rem Launches the Equilibrium beaker app. Keep this file in the same folder as app.py.
 rem First run installs the required packages; later runs start straight away.
 cd /d "%~dp0"
-title Equilibrium beaker
+title KelEco Equilibrium Beaker
 
 where py >nul 2>nul
 if errorlevel 1 (

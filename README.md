@@ -1,4 +1,6 @@
-# Equilibrium beaker (KelEco)
+# KelEco Equilibrium Beaker
+
+Copyright (c) 2026-2027 KelEco LLC. All rights reserved. See LICENSE.
 
 Research and teaching tool: add acids, bases and salts to a virtual beaker and see species,
 pH, ionic strength, conductivity, temperature and the equations behind each number.

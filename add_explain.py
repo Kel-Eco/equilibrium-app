@@ -310,3 +310,29 @@ def explain(was, now, la, formula, scale):
 def text(lines):
     """Markdown for one explanation."""
     return "\n\n".join(l.replace("CO\u2082*", "CO\u2082\\*").replace("~", "\\~") for l in lines)
+
+
+def other_change(key, was, now, temp_x):
+    """Why a number moved after heating, cooling or opening the lid. temp_x: the temperature explanation, or None."""
+    dT = now["T"] - was["T"]
+    d = {"pH": now["pH"] - was["pH"], "kappa": now["kappa_mScm"] - was["kappa_mScm"], "T": dT, "I": now["I"] - was["I"], "V": now["volume_mL"] - was["volume_mL"],
+         "rho": now["density_g_mL"] - was["density_g_mL"]}[key]
+    if abs(dT) > 0.005:
+        hot = dT > 0
+        if temp_x and key in ("pH", "kappa"):
+            row = temp_x["rows"][0] if key == "pH" else temp_x["rows"][-1]
+            return [f"**{row[0]}: {row[1]} \u2192 {row[2]}.** {row[3]}"]
+        return {"T": [f"**You {'heated' if hot else 'cooled'} the beaker** from {was['T']:.4g} to {now['T']:.4g} \u00b0C."],
+                "V": [f"**{'Warm water expands' if hot else 'Cooling changes the volume of the water'}.** Nothing was added or lost."],
+                "rho": [f"**The same mass now fills {'more' if d < 0 else 'less'} space,** because the temperature changed."],
+                "I": ["**Ionic strength** moves only if acids, bases or ion pairs shift with temperature."]}.get(key, ["**The temperature change** moved this value."])
+    s0, s1 = (Side(r["calc"], r["calc"]["w_kg"]) for r in (was, now))
+    g = sum(s1.n.get(i, 0) for i in s1.sys.get(CARB, {})) - sum(s0.n.get(i, 0) for i in s0.sys.get(CARB, {}))
+    gas = f"{_num(g)} of CO\u2082 {'came in from' if g > 0 else 'left to'} the air." if abs(g) > 1e-12 else "No CO\u2082 moved."
+    if abs(g) <= 1e-12:
+        return [f"**No change.** {gas}"]
+    return {"pH": [f"**{gas}**", "CO\u2082 forms carbonic acid in water, which gives off H\u207a, so " + ("taking it in lowers the pH." if g > 0 else "losing it raises the pH."),
+                   "**CO\u2082 + H\u2082O \u21cc HCO\u2083\u207b + H\u207a**"],
+            "kappa": [f"**{gas}** That changes the amounts of H\u207a, OH\u207b, HCO\u2083\u207b and CO\u2083\u00b2\u207b, which carry current."],
+            "I": [f"**{gas}** That changes the amounts of charged carbonate species."],
+            "T": ["**No change.** The app ignores the small heat of CO\u2082 moving in or out."]}.get(key, [f"**Hardly any change.** {gas} Its mass is very small."])

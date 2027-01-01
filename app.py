@@ -1,6 +1,32 @@
-"""Streamlit front end. Run:  streamlit run app.py"""
+"""Streamlit front end. Run:  streamlit run app.py
+
+Copyright (c) 2026-2027 KelEco LLC. All rights reserved."""
+import importlib
+import os
+import sys
+import threading
+
 import pandas as pd
 import streamlit as st
+
+
+def reload_if_updated():
+    """After a push, Streamlit can keep old copies of some modules beside new ones. If any module file changed, drop them all so that
+    the imports below load one matching set. Returns a stamp of the present files."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    files = sorted(f for f in os.listdir(here) if f.endswith(".py") and f != "app.py")
+    stamp = tuple((f, os.stat(os.path.join(here, f)).st_mtime_ns, os.stat(os.path.join(here, f)).st_size) for f in files)
+    lock = sys.__dict__.setdefault("_keleco_lock", threading.Lock())      # kept on sys, because this script runs again on every click
+    with lock:
+        if sys.__dict__.get("_keleco_stamp") != stamp:
+            for f in files:
+                sys.modules.pop(f[:-3], None)
+            importlib.invalidate_caches()
+            sys._keleco_stamp = stamp
+    return stamp
+
+
+CODE_STAMP = reload_if_updated()
 
 from locker import Locker
 from compounds import CompoundStore, CompoundError
@@ -21,23 +47,44 @@ import ph_scales
 import pss78
 import datadir
 import math
-import sys
 import safety
 import backup
 import checked_constants
 from ppe_svg import beside, ppe_html
 from solutions import SolutionStore, SolutionError
 
-st.set_page_config(page_title="Equilibrium beaker", layout="wide")
+COPYRIGHT = "\u00a9 2026\u20132027 KelEco LLC. All rights reserved."
+st.set_page_config(page_title="KelEco Equilibrium Beaker", layout="wide",
+                   menu_items={"Get help": None, "Report a bug": None, "About": "**KelEco Equilibrium Beaker**\n\n" + COPYRIGHT})
+# the change buttons are pills, the equation buttons are small symbols, and the host's GitHub and editing buttons are hidden
+st.markdown("""<style>
+[data-testid="stToolbarActions"]{display:none}
+[class*="st-key-dx_"] button{background:#dbe7ff;border:1.5px solid #1d4ed8;color:#1d4ed8;border-radius:18px;padding:2px 8px;min-height:34px;white-space:nowrap}
+[class*="st-key-dx_"] button>div>div:has([data-testid="stIconMaterial"]){display:none}
+[class*="st-key-dx_"] button:hover,[class*="st-key-dx_"] button:focus{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+[class*="st-key-dx_"] button p{font-size:15px;font-weight:700;white-space:nowrap}
+[class*="st-key-eqb_"] button{border-radius:50%;padding:0;height:30px;min-height:30px;width:30px;min-width:30px}
+[class*="st-key-eqb_"] button p,[class*="st-key-msg_"] button p{font-family:Georgia,serif;font-style:italic;font-size:18px;line-height:1}
+@media (min-width:641px){[data-testid="stMetricValue"],[data-testid="stMetricValue"] *{font-size:clamp(1.25rem,2.9vw,2.25rem)!important}}
+[data-testid="stMetricLabel"] *{white-space:normal!important;overflow:visible!important}
+</style>""", unsafe_allow_html=True)
 
 BADGE = {"good": "#2e7d32", "estimated": "#b26a00", "low": "#c62828", "unreliable": "#7b1fa2", "out of range": "#7b1fa2"}
 
 
 def get_beaker():
     ss = st.session_state
+    if "beaker" in ss and ss.get("code_stamp") != CODE_STAMP:          # the app was updated during this visit: its objects belong to the old code
+        keep = ss.get("visit_dir")
+        ss.clear()
+        ss.visit_dir = keep
+        st.toast("The app was just updated, so the beaker was emptied. Saved solutions and added chemicals are still here.", icon=":material/update:", duration="long")
+    ss.code_stamp = CODE_STAMP
     if "beaker" not in ss:
-        import os
-        d = datadir.session_dir()              # on the hosted app: a private folder for this visit
+        d = ss.get("visit_dir")
+        if not (d and os.path.isdir(d)):
+            d = datadir.session_dir()              # on the hosted app: a private folder for this visit
+        ss.visit_dir = d
         loc = Locker(os.path.join(d, "locker.json"))
         ss.locker, ss.store = loc, CompoundStore(loc, os.path.join(d, "compounds.json"))
         import extra_chemicals
@@ -165,6 +212,18 @@ def last_addition(b, r):
     return {**x, "res": prev, "label": f"from adding {add_explain.pretty(store_formula(la))}"}
 
 
+def change_size(f, spec, was, now):
+    """A change as text. Changes too small for the usual decimals but large for the value keep two significant figures."""
+    d = f(now) - f(was)
+    if abs(d) >= 100:
+        spec = "+.0f"                             # three figures are enough, and keep the button narrow
+    elif abs(d) >= 10 and spec == "+.3f":
+        spec = "+.1f"
+    if float(f"{d:{spec}}"):
+        return f"{d:{spec}}".replace("-", "\u2212")
+    return f"{d:+.2g}".replace("-", "\u2212") if abs(d) > 0.01 * max(abs(f(now)), abs(f(was))) else "0"
+
+
 def store_formula(la):
     return la["name"] if la.get("solution") else st.session_state.store.get(la["name"])["formula"]
 
@@ -281,7 +340,7 @@ def main():
     b = get_beaker()
     store, locker = st.session_state.store, st.session_state.locker
     solstore = st.session_state.solstore
-    st.title("Equilibrium beaker")
+    st.title("KelEco Equilibrium Beaker")
     st.caption("Research and teaching tool. Check the confidence label and the messages under the beaker with every result.")
 
     # ---------------------------------------------------------------- sidebar: fill
@@ -494,23 +553,25 @@ def main():
             added = None if delay else last_addition(b, r)
             change = b.last_change or added
             was = change["res"] if change and not delay else None
-            ch = lambda f, spec: None if not was else (lambda d: f"{d:{spec}}" if float(f"{d:{spec}}") else "no change")(f(r) - f(was))
             tag = dict(delta_color="off", delta_arrow="off")
-            m1.metric(ph_scales.LABEL[scale], f"{r['ph_scales'][scale]:.2f}", delta=ch(lambda x: x["ph_scales"][scale], "+.3f"), help=SCALE_HELP if ocean else PH_HELP, **tag)
+            m1.metric(ph_scales.LABEL[scale], f"{r['ph_scales'][scale]:.2f}", help=SCALE_HELP if ocean else PH_HELP)
             unit, k = ("mS/cm", 1) if r["kappa_mScm"] >= 0.01 else ("\u00b5S/cm", 1000)
-            m2.metric(f"Conductivity ({unit})", f"{r['kappa_mScm'] * k:{'.3f' if k == 1 else '.2f'}}", delta=ch(lambda x: x["kappa_mScm"] * k, "+.3f"), **tag)
-            m3.metric("Temperature (\u00b0C)", f"{r['T']:.2f}", delta=ch(lambda x: x["T"], "+.2f") if was else (f"{r['dT_total']:+.2f} from mixing" if len(r["adds"]) > r["heat_from"] else None), **tag)
-            m4.metric("Ionic str. (mol/kg)", f"{r['I']:.4g}", delta=ch(lambda x: x["I"], "+.4f"), **tag)
-            m5.metric("Volume (mL)", f"{r['volume_mL']:.0f}", delta=ch(lambda x: x["volume_mL"], "+.1f"), **tag)
-            m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}", delta=ch(lambda x: x["density_g_mL"], "+.4f"), **tag)
-            if was:
-                st.caption(f"The small numbers are the change {change['label']}.")
+            m2.metric(f"Conductivity ({unit})", f"{r['kappa_mScm'] * k:{'.3f' if k == 1 else '.2f'}}", **tag)
+            m3.metric("Temperature (\u00b0C)", f"{r['T']:.2f}", delta=None if was or not len(r["adds"]) > r["heat_from"] else f"{r['dT_total']:+.2f} from mixing", **tag)
+            m4.metric("Ionic str. (mol/kg)", f"{r['I']:.4g}", **tag)
+            m5.metric("Volume (mL)", f"{r['volume_mL']:.0f}", **tag)
+            m6.metric("Density (g/mL)", f"{r['density_g_mL']:.4f}", **tag)
+            shown = {"pH": (lambda x: x["ph_scales"][scale], "+.2f"), "kappa": (lambda x: x["kappa_mScm"] * k, "+.3f"), "T": (lambda x: x["T"], "+.2f"),
+                     "I": (lambda x: x["I"], "+.4f"), "V": (lambda x: x["volume_mL"], "+.1f"), "rho": (lambda x: x["density_g_mL"], "+.4f")}
             for col, key in ((m1, "pH"), (m2, "kappa"), (m3, "T"), (m4, "I"), (m5, "V"), (m6, "rho")):
-                if col.button("\u0192 equation", key=f"eqb_{key}", help="Show the equation behind this value"):
-                    st.session_state.eq_focus, st.session_state.eq_from = ph_scales.NODE[scale] if key == "pH" else METRIC_NODE[key], "value"
-                if added:
-                    with col.popover("Why?"):
-                        st.markdown(add_explain.text(added[key]))
+                with col.container(horizontal=True, gap=6, wrap=True, vertical_alignment="center"):
+                    if was:
+                        with st.popover(f"\u0394 {change_size(*shown[key], was, r)}", key=f"dx_{key}"):
+                            st.markdown(add_explain.text(added[key] if added else add_explain.other_change(key, was, r, temp_x)))
+                    if st.button("\u0192", key=f"eqb_{key}", help="Show the equation behind this value"):
+                        st.session_state.eq_focus, st.session_state.eq_from = ph_scales.NODE[scale] if key == "pH" else METRIC_NODE[key], "value"
+            if was:
+                st.caption(f"\u0394 is the change {change['label']}. Tap it to see why.")
             if added:
                 with st.popover("What reacted?"):
                     reacted(added)
@@ -564,7 +625,7 @@ def main():
                     st.dataframe(pd.DataFrame([{"mineral": k, "\u03a9": f"{v:.3g}", "the solid": "could form" if v > 1.02 else "would dissolve" if v < 0.98 else "is in balance"} for k, v in om.items()]),
                                  hide_index=True, width="stretch")
                     st.caption("The app never forms or removes a solid. Even well above 1, normal seawater stays clear because crystals are very slow to start.")
-                    if st.button("\u0192 Show the equation", key="eqb_sat"):
+                    if st.button("\u0192", key="eqb_sat", help="Show the equation"):
                         st.session_state.eq_focus, st.session_state.eq_from = "saturation", "value"
             star = co2_star.parts(r)
             if star:
@@ -572,7 +633,7 @@ def main():
                     st.dataframe(pd.DataFrame(star["rows"]).style.format({"share of CO2*": "{:.2%}", "mol/L": "{:.4g}", "mol/kg water": "{:.4g}",
                                  "mass conc. (mg/L)": "{:.4g}"}), hide_index=True, width="stretch")
                     st.caption("These two add up to the CO2*(aq) row above, so do not count them again. The split does not affect the pH.")
-                    if st.button("\u0192 Show the equation", key="eqb_star"):
+                    if st.button("\u0192", key="eqb_star", help="Show the equation"):
                         st.session_state.eq_focus, st.session_state.eq_from = "co2_star", "value"
         with left:
             st.subheader("Warnings and Messages")
@@ -604,7 +665,7 @@ def main():
                 for m in r["messages"]:
                     with st.expander(m["title"], icon=":material/warning:" if m["level"] == "warning" else ":material/info:"):
                         st.markdown(m["text"])
-                        if m["node"] in N and st.button("\u0192 Show the equation", key=f"msg_{m['key']}"):
+                        if m["node"] in N and st.button("\u0192", help="Show the equation", key=f"msg_{m['key']}"):
                             st.session_state.eq_focus, st.session_state.eq_from = m["node"], "message"
         with right:
             msg_slot = st.container()
@@ -683,6 +744,8 @@ def main():
                     st.error(str(e))
 
 
+    st.divider()
+    st.caption(COPYRIGHT)
     st.session_state.temp_x, st.session_state.anim_on = temp_x, bool(anim)
     return delay
 
